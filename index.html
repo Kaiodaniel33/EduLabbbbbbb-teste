@@ -121,23 +121,23 @@
 
         li {
             margin-bottom: 4px; /* Leve aumento para leitura */
-        }
-
-        /* Estilo para Impressão (Sem cabeçalhos automáticos) */
+        /* Estilo para Impressão (Sem cabeçalhos automáticos e tamanho A4 exato) */
         @media print {
             @page {
+                size: A4 portrait;
                 margin: 0;
-                size: auto;
             }
-            body {
+            html, body {
+                width: 210mm;
+                height: 297mm;
                 background: none;
                 padding: 0;
                 margin: 0;
             }
             .page {
                 box-shadow: none;
-                width: 100%;
-                height: auto;
+                width: 210mm;
+                min-height: 297mm;
                 margin: 0;
                 padding: 20mm;
                 border: none;
@@ -186,10 +186,9 @@
             <h1>Beatriz Matheus Reis</h1>
             <div class="contact-info">
                 <span><i class="fas fa-user"></i> 18 anos</span>
-                <span><i class="fas fa-map-marker-alt"></i> Campo Mourão, PR</span> <!-- Assumi Campo Mourão pela empresa -->
+                <span><i class="fas fa-map-marker-alt"></i> Campo Mourão, PR</span>
                 <span><i class="fas fa-phone"></i> (44) 99982-31159</span>
-                <!-- Adicionei um placeholder para email, pois é importante -->
-                <span><i class="fas fa-envelope"></i> [Insira seu E-mail]</span>
+                <span><i class="fas fa-envelope"></i> beatrizmatheus989@gmail.com</span>
             </div>
         </header>
 
