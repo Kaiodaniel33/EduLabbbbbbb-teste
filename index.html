@@ -1,249 +1,2777 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Currículo - Beatriz Matheus</title>
-    <!-- Importando Fonte Roboto do Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome para ícones -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    
-    <style>
-        :root {
-            --primary-color: #2c3e50; /* Azul Escuro */
-            --accent-color: #c0392b; /* Vermelho/Vinho (Diferente do Kaio para diferenciar, ou posso voltar para azul se preferir) */
-            --text-color: #333;
-            --light-gray: #ecf0f1;
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EduLab Agenda | Colégio Estadual Professora Ivone Soares Castanharo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif']
+          },
+          colors: {
+            canvas: '#F6F7F9',
+            surface: '#FCFCFD',
+            navy: '#162238',
+            brand: '#0088CC',
+            darkCanvas: '#0F172A',
+            darkSurface: '#182338'
+          }
         }
+      }
+    };
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #F6F7F9;
+      color: #162238;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    html.dark body {
+      background-color: #0F172A;
+      color: #E2E8F0;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-canvas text-navy dark:bg-darkCanvas dark:text-slate-100 transition-colors duration-200">
+  <div id="app" class="flex-1 flex flex-col"></div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
-        /* Mantendo o azul padrão para ficar igual ao estilo anterior, se quiser mudar a cor avise */
-        :root {
-            --primary-color: #2c3e50;
-            --accent-color: #2980b9; 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      OAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      signInWithCustomToken,
+      onAuthStateChanged,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      initializeFirestore,
+      getFirestore,
+      persistentLocalCache,
+      persistentMultipleTabManager,
+      doc,
+      getDoc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      addDoc,
+      collection,
+      onSnapshot,
+      runTransaction,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const PRIMARY_ADMIN_EMAIL = "kaio.souza.costa@escola.pr.gov.br";
+    const APP_ID = typeof __app_id !== "undefined" ? __app_id : "agenda-escola-79cb9";
+
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "COLE_SUA_API_KEY_DO_FIREBASE_AQUI",
+      authDomain: "agenda-escola-79cb9.firebaseapp.com",
+      projectId: "agenda-escola-79cb9",
+      storageBucket: "agenda-escola-79cb9.firebasestorage.app",
+      messagingSenderId: "840038385704",
+      appId: "1:840038385704:web:b0c694351958c9ca694b41"
+    };
+
+    const firebaseConfig = typeof __firebase_config !== "undefined"
+      ? JSON.parse(__firebase_config)
+      : DEFAULT_FIREBASE_CONFIG;
+
+    const DEFAULT_SPACES = [
+      { id: "lab1", name: "Laboratório 1", totalUnits: 30, unitLabel: "computadores", isMobileKit: false, blocked: false, blockReason: "", order: 1 },
+      { id: "lab2", name: "Laboratório 2", totalUnits: 30, unitLabel: "computadores", isMobileKit: false, blocked: false, blockReason: "", order: 2 },
+      { id: "lab3", name: "Laboratório 3", totalUnits: 30, unitLabel: "computadores", isMobileKit: false, blocked: false, blockReason: "", order: 3 },
+      { id: "video", name: "Sala de Vídeo", totalUnits: 1, unitLabel: "sala multimídia", isMobileKit: false, blocked: false, blockReason: "", order: 4 },
+      { id: "tablets", name: "Carrinho de Tablets", totalUnits: 36, unitLabel: "tablets", isMobileKit: true, blocked: false, blockReason: "", order: 5 }
+    ];
+
+    const DEFAULT_SLOTS = [
+      { id: "m1", label: "1ª Aula Manhã", time: "07:30 - 08:20", shift: "Manhã", order: 1 },
+      { id: "m2", label: "2ª Aula Manhã", time: "08:20 - 09:10", shift: "Manhã", order: 2 },
+      { id: "m3", label: "3ª Aula Manhã", time: "09:10 - 10:00", shift: "Manhã", order: 3 },
+      { id: "m4", label: "4ª Aula Manhã", time: "10:15 - 11:05", shift: "Manhã", order: 4 },
+      { id: "m5", label: "5ª Aula Manhã", time: "11:05 - 11:55", shift: "Manhã", order: 5 },
+      { id: "t1", label: "1ª Aula Tarde", time: "13:00 - 13:50", shift: "Tarde", order: 6 },
+      { id: "t2", label: "2ª Aula Tarde", time: "13:50 - 14:40", shift: "Tarde", order: 7 },
+      { id: "t3", label: "3ª Aula Tarde", time: "14:40 - 15:30", shift: "Tarde", order: 8 },
+      { id: "t4", label: "4ª Aula Tarde", time: "15:45 - 16:35", shift: "Tarde", order: 9 },
+      { id: "t5", label: "5ª Aula Tarde", time: "16:35 - 17:25", shift: "Tarde", order: 10 },
+      { id: "n1", label: "1ª Aula Noite", time: "19:00 - 19:45", shift: "Noite", order: 11 },
+      { id: "n2", label: "2ª Aula Noite", time: "19:45 - 20:30", shift: "Noite", order: 12 },
+      { id: "n3", label: "3ª Aula Noite", time: "20:45 - 21:30", shift: "Noite", order: 13 },
+      { id: "n4", label: "4ª Aula Noite", time: "21:30 - 22:15", shift: "Noite", order: 14 }
+    ];
+
+    function getTodayISO() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset();
+      const local = new Date(now.getTime() - offset * 60000);
+      return local.toISOString().split("T")[0];
+    }
+
+    function formatDateBR(isoDate) {
+      if (!isoDate || !isoDate.includes("-")) return isoDate || "";
+      const [y, m, d] = isoDate.split("-");
+      return `${d}/${m}/${y}`;
+    }
+
+    function addDaysISO(isoDate, days) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + days);
+      const yy = dt.getFullYear();
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const dd = String(dt.getDate()).padStart(2, "0");
+      return `${yy}-${mm}-${dd}`;
+    }
+
+    function getWeekdayName(isoDate) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      const names = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+      return names[dt.getDay()] || "";
+    }
+
+    function formatTeacherNameFromEmail(email) {
+      if (!email) return "Professor(a)";
+      const prefix = email.split("@")[0] || "";
+      const lowerParticles = new Set(["da", "de", "do", "das", "dos", "e"]);
+      const parts = prefix
+        .split(/[._-]+/)
+        .filter(Boolean)
+        .map((part, index) => {
+          const clean = part.replace(/\d+/g, "").toLowerCase();
+          if (!clean) return "";
+          if (index > 0 && lowerParticles.has(clean)) return clean;
+          return clean.charAt(0).toUpperCase() + clean.slice(1);
+        })
+        .filter(Boolean);
+      return parts.length > 0 ? parts.join(" ") : prefix;
+    }
+
+    function isInstitutionalEmail(email) {
+      if (!email || typeof email !== "string") return false;
+      const normalized = email.trim().toLowerCase();
+      const domainPart = normalized.split("@")[1] || "";
+      return domainPart === "escola" || domainPart.startsWith("escola.");
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function sanitizeCsvCell(value) {
+      const raw = value === null || value === undefined ? "" : String(value);
+      const trimmed = raw.trim();
+      const guarded = /^[=+\-@\t\r]/.test(trimmed) ? `'${raw}` : raw;
+      return `"${guarded.replace(/"/g, '""')}"`;
+    }
+
+    function schoolEmblemSvg(sizeClass = "w-10 h-10") {
+      return `
+        <svg class="${sizeClass} shrink-0" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="#162238"/>
+          <path d="M12 15C12 13.8954 12.8954 13 14 13H22.5V34H14C12.8954 34 12 33.1046 12 32V15Z" fill="#FCFCFD"/>
+          <path d="M25.5 13H34C35.1046 13 36 13.8954 36 15V32C36 33.1046 35.1046 34 34 34H25.5V13Z" fill="#0088CC"/>
+          <rect x="15" y="18" width="4.5" height="2.2" rx="1.1" fill="#162238"/>
+          <rect x="15" y="22.5" width="4.5" height="2.2" rx="1.1" fill="#162238"/>
+          <circle cx="30.75" cy="20.5" r="2.5" fill="#FCFCFD"/>
+          <rect x="28.5" y="25.5" width="4.5" height="2.2" rx="1.1" fill="#FCFCFD"/>
+        </svg>
+      `;
+    }
+
+    function loginHeroIllustration() {
+      return `
+        <svg class="w-full max-w-[260px] h-auto mx-auto" viewBox="0 0 320 150" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect x="16" y="18" width="288" height="114" rx="18" fill="#FCFCFD" stroke="#DCE1E9" stroke-width="2"/>
+          <rect x="34" y="34" width="112" height="14" rx="5" fill="#162238"/>
+          <rect x="34" y="56" width="84" height="8" rx="4" fill="#94A3B8"/>
+          <rect x="34" y="76" width="118" height="40" rx="10" fill="#F6F7F9" stroke="#DCE1E9" stroke-width="1.5"/>
+          <rect x="46" y="88" width="38" height="16" rx="5" fill="#0088CC"/>
+          <rect x="92" y="88" width="48" height="6" rx="3" fill="#162238"/>
+          <rect x="92" y="98" width="34" height="6" rx="3" fill="#94A3B8"/>
+          <rect x="168" y="34" width="118" height="82" rx="12" fill="#162238"/>
+          <rect x="182" y="48" width="42" height="24" rx="6" fill="#0088CC"/>
+          <rect x="232" y="48" width="40" height="24" rx="6" fill="#FCFCFD"/>
+          <rect x="182" y="80" width="90" height="22" rx="6" fill="#FCFCFD"/>
+          <rect x="190" y="88" width="46" height="6" rx="3" fill="#162238"/>
+          <circle cx="258" cy="91" r="4" fill="#0088CC"/>
+        </svg>
+      `;
+    }
+
+    function renderFooter() {
+      return `
+        <footer class="w-full border-t border-slate-200 dark:border-slate-800 bg-surface dark:bg-darkSurface py-4 px-4 mt-auto">
+          <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <span>Colégio Estadual Professora Ivone Soares Castanharo</span>
+            <span class="font-medium text-navy dark:text-slate-200">Site desenvolvido por Kaio Daniel de Souza da Costa</span>
+          </div>
+        </footer>
+      `;
+    }
+
+    let app = null;
+    let auth = null;
+    let db = null;
+    let firebaseInitError = "";
+
+    try {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      try {
+        db = initializeFirestore(app, {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager()
+          })
+        });
+      } catch (cacheErr) {
+        db = getFirestore(app);
+      }
+    } catch (initErr) {
+      firebaseInitError = initErr?.message || "Erro ao inicializar serviços Firebase.";
+    }
+
+    const state = {
+      authReady: false,
+      firebaseUser: null,
+      userProfile: null,
+      lastAuthProvider: "",
+      showEmailLoginForm: false,
+      emailFormMode: "login",
+      authLoading: false,
+      authError: "",
+      darkMode: false,
+      activeTab: "agenda",
+      selectedDate: getTodayISO(),
+      selectedShift: "Todos",
+      selectedSpaceFilter: "all",
+      myBookingsFilter: "upcoming",
+      damageStatusFilter: "all",
+      adminSection: "users",
+      spaces: [...DEFAULT_SPACES],
+      slots: [...DEFAULT_SLOTS],
+      holidays: [],
+      bookings: [],
+      damages: [],
+      users: [],
+      unsubscribers: []
+    };
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-root");
+      if (!container) return;
+      const el = document.createElement("div");
+      const borderClass = type === "error"
+        ? "border-red-600 bg-surface dark:bg-darkSurface text-red-700 dark:text-red-300"
+        : type === "success"
+          ? "border-emerald-600 bg-surface dark:bg-darkSurface text-emerald-800 dark:text-emerald-300"
+          : "border-navy dark:border-slate-600 bg-surface dark:bg-darkSurface text-navy dark:text-slate-100";
+      el.className = `pointer-events-auto border-l-4 border ${borderClass} rounded-xl shadow-lg px-4 py-3 text-sm font-medium transition-all duration-200`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 220);
+      }, 3600);
+    }
+
+    function closeModal() {
+      const modalRoot = document.getElementById("modal-root");
+      if (modalRoot) modalRoot.innerHTML = "";
+    }
+
+    function openModal(htmlContent) {
+      const modalRoot = document.getElementById("modal-root");
+      if (!modalRoot) return;
+      modalRoot.innerHTML = `
+        <div id="modal-backdrop" class="fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-t-2xl sm:rounded-2xl shadow-xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-5 sm:p-6 text-navy dark:text-slate-100">
+            ${htmlContent}
+          </div>
+        </div>
+      `;
+      const backdrop = document.getElementById("modal-backdrop");
+      if (backdrop) {
+        backdrop.addEventListener("click", (e) => {
+          if (e.target === backdrop) closeModal();
+        });
+      }
+    }
+
+    function publicCol(colName) {
+      return collection(db, "artifacts", APP_ID, "public", "data", colName);
+    }
+
+    function publicDoc(colName, docId) {
+      return doc(db, "artifacts", APP_ID, "public", "data", colName, docId);
+    }
+
+    function clearSubscriptions() {
+      state.unsubscribers.forEach((unsub) => {
+        try {
+          unsub();
+        } catch (e) {}
+      });
+      state.unsubscribers = [];
+    }
+
+    async function seedInitialDataIfEmpty() {
+      if (!db || !state.userProfile || state.userProfile.role !== "admin") return;
+      try {
+        for (const sp of DEFAULT_SPACES) {
+          const ref = publicDoc("spaces", sp.id);
+          const snap = await getDoc(ref);
+          if (!snap.exists()) {
+            await setDoc(ref, sp);
+          }
         }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
+        const configRef = publicDoc("settings", "schoolConfig");
+        const configSnap = await getDoc(configRef);
+        if (!configSnap.exists()) {
+          await setDoc(configRef, {
+            slots: DEFAULT_SLOTS,
+            holidays: [],
+            updatedAt: serverTimestamp()
+          });
         }
+      } catch (err) {}
+    }
 
-        body {
-            background-color: #e0e0e0;
-            font-family: 'Roboto', sans-serif;
-            color: var(--text-color);
-            line-height: 1.5;
-            display: flex;
-            justify-content: center;
-            padding: 20px;
+    function subscribeSchoolData() {
+      clearSubscriptions();
+      if (!db || !state.userProfile || state.userProfile.status !== "approved") return;
+
+      const unsubSpaces = onSnapshot(
+        publicCol("spaces"),
+        (snap) => {
+          if (!snap.empty) {
+            const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+            list.sort((a, b) => (a.order || 99) - (b.order || 99));
+            state.spaces = list;
+          } else {
+            state.spaces = [...DEFAULT_SPACES];
+          }
+          render();
+        },
+        (err) => {
+          showToast("Falha ao sincronizar espaços escolares.", "error");
         }
+      );
 
-        /* Simulação de Folha A4 */
-        .page {
-            background: white;
-            width: 210mm;
-            min-height: 297mm;
-            padding: 20mm;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-            position: relative;
-        }
-
-        /* Cabeçalho */
-        header {
-            text-align: center;
-            border-bottom: 2px solid var(--primary-color);
-            padding-bottom: 15px;
-            margin-bottom: 20px;
-        }
-
-        h1 {
-            font-size: 24pt;
-            color: var(--primary-color);
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            margin-bottom: 5px;
-        }
-
-        .contact-info {
-            font-size: 10pt;
-            color: #555;
-            display: flex;
-            justify-content: center;
-            gap: 15px;
-            flex-wrap: wrap;
-        }
-
-        .contact-info span {
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-
-        /* Seções */
-        section {
-            margin-bottom: 18px;
-        }
-
-        h2 {
-            font-size: 12pt;
-            color: var(--accent-color);
-            text-transform: uppercase;
-            border-bottom: 1px solid #ddd;
-            padding-bottom: 3px;
-            margin-bottom: 10px;
-            font-weight: 700;
-        }
-
-        .job-header, .edu-header {
-            display: flex;
-            justify-content: space-between;
-            font-weight: 700;
-            font-size: 11pt;
-        }
-
-        .job-sub, .edu-sub {
-            font-style: italic;
-            font-size: 10pt;
-            margin-bottom: 5px;
-            color: #555;
-        }
-
-        p, li {
-            font-size: 10.5pt;
-            text-align: justify;
-        }
-
-        ul {
-            list-style-position: inside;
-            padding-left: 5px;
-        }
-
-        li {
-            margin-bottom: 4px; /* Leve aumento para leitura */
-        /* Estilo para Impressão (Sem cabeçalhos automáticos e tamanho A4 exato) */
-        @media print {
-            @page {
-                size: A4 portrait;
-                margin: 0;
+      const unsubSettings = onSnapshot(
+        publicDoc("settings", "schoolConfig"),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data();
+            if (Array.isArray(data.slots) && data.slots.length > 0) {
+              state.slots = [...data.slots].sort((a, b) => (a.order || 99) - (b.order || 99));
             }
-            html, body {
-                width: 210mm;
-                height: 297mm;
-                background: none;
-                padding: 0;
-                margin: 0;
-            }
-            .page {
-                box-shadow: none;
-                width: 210mm;
-                min-height: 297mm;
-                margin: 0;
-                padding: 20mm;
-                border: none;
-            }
-            /* Esconde o botão na hora de gerar o PDF */
-            .no-print {
-                display: none !important;
-            }
+            state.holidays = Array.isArray(data.holidays) ? data.holidays : [];
+          }
+          render();
+        },
+        () => {}
+      );
+
+      const unsubBookings = onSnapshot(
+        publicCol("bookings"),
+        (snap) => {
+          state.bookings = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          render();
+        },
+        (err) => {
+          showToast("Falha ao sincronizar reservas.", "error");
+        }
+      );
+
+      const unsubDamages = onSnapshot(
+        publicCol("damages"),
+        (snap) => {
+          const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+          state.damages = list;
+          render();
+        },
+        (err) => {
+          showToast("Falha ao sincronizar registros de avarias.", "error");
+        }
+      );
+
+      state.unsubscribers.push(unsubSpaces, unsubSettings, unsubBookings, unsubDamages);
+
+      if (state.userProfile.role === "admin") {
+        const unsubUsers = onSnapshot(
+          publicCol("users"),
+          (snap) => {
+            const list = snap.docs.map((d) => ({ uid: d.id, ...d.data() }));
+            list.sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+            state.users = list;
+            render();
+          },
+          () => {}
+        );
+        state.unsubscribers.push(unsubUsers);
+      }
+    }
+
+    async function syncAuthenticatedUser(user) {
+      if (!user) {
+        clearSubscriptions();
+        state.firebaseUser = null;
+        state.userProfile = null;
+        state.authReady = true;
+        render();
+        return;
+      }
+
+      const email = (user.email || "").trim().toLowerCase();
+      if (!user.isAnonymous && email && !isInstitutionalEmail(email)) {
+        await signOut(auth);
+        state.authError = "Acesso restrito exclusivamente a contas institucionais @escola (ex.: @escola.pr.gov.br).";
+        state.authLoading = false;
+        state.authReady = true;
+        render();
+        return;
+      }
+
+      const isPrimaryAdmin = email === PRIMARY_ADMIN_EMAIL;
+      const derivedName = formatTeacherNameFromEmail(email) || user.displayName || "Professor(a)";
+      const userRef = publicDoc("users", user.uid);
+
+      try {
+        const snap = await getDoc(userRef);
+        let profile;
+
+        if (!snap.exists()) {
+          profile = {
+            uid: user.uid,
+            email: email || "sessao.institucional@escola.pr.gov.br",
+            name: derivedName,
+            role: isPrimaryAdmin ? "admin" : "teacher",
+            status: isPrimaryAdmin ? "approved" : "pending",
+            createdAt: new Date().toISOString()
+          };
+          await setDoc(userRef, profile);
+        } else {
+          const existing = snap.data();
+          profile = {
+            ...existing,
+            uid: user.uid,
+            email: email || existing.email,
+            name: existing.name || derivedName,
+            role: isPrimaryAdmin ? "admin" : (existing.role || "teacher"),
+            status: isPrimaryAdmin ? "approved" : (existing.status || "pending")
+          };
+          if (isPrimaryAdmin && (existing.role !== "admin" || existing.status !== "approved")) {
+            await updateDoc(userRef, { role: "admin", status: "approved", name: profile.name });
+          }
         }
 
-        /* Estilo do botão flutuante na tela */
-        .print-btn {
-            position: fixed;
-            bottom: 25px;
-            right: 25px;
-            background-color: var(--accent-color);
-            color: white;
-            border: none;
-            padding: 14px 24px;
-            border-radius: 50px;
-            font-size: 11pt;
-            font-weight: 700;
-            cursor: pointer;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.25);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            transition: transform 0.2s, background-color 0.2s;
-            z-index: 1000;
+        state.firebaseUser = user;
+        state.userProfile = profile;
+        state.authError = "";
+        state.authLoading = false;
+        state.authReady = true;
+
+        if (profile.status === "approved") {
+          if (profile.role === "admin") {
+            await seedInitialDataIfEmpty();
+          }
+          subscribeSchoolData();
+        }
+        render();
+      } catch (err) {
+        state.firebaseUser = user;
+        state.userProfile = {
+          uid: user.uid,
+          email,
+          name: derivedName,
+          role: isPrimaryAdmin ? "admin" : "teacher",
+          status: isPrimaryAdmin ? "approved" : "pending"
+        };
+        state.authLoading = false;
+        state.authReady = true;
+        render();
+      }
+    }
+
+    function getOpenDamagesCountBySpace(spaceId) {
+      return state.damages
+        .filter((d) => d.spaceId === spaceId && d.status !== "Resolvido")
+        .reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    }
+
+    function getAvailableUnitsForSpace(space) {
+      if (!space) return 0;
+      const damaged = getOpenDamagesCountBySpace(space.id);
+      return Math.max(0, (Number(space.totalUnits) || 0) - damaged);
+    }
+
+    function getHolidayForDate(dateISO) {
+      return state.holidays.find((h) => h.date === dateISO) || null;
+    }
+
+    function getBookingByKey(dateISO, slotId, spaceId) {
+      const id = `${dateISO}_${slotId}_${spaceId}`;
+      return state.bookings.find((b) => b.id === id) || null;
+    }
+
+    async function handleGoogleLogin() {
+      if (!auth) {
+        showToast("Configure a chave do Firebase para autenticar.", "error");
+        return;
+      }
+      state.authLoading = true;
+      state.authError = "";
+      state.lastAuthProvider = "google";
+      render();
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ hd: "escola.pr.gov.br", prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        state.authLoading = false;
+        state.authError = err?.code === "auth/popup-closed-by-user"
+          ? "Login cancelado antes da conclusão."
+          : "Não foi possível autenticar com Google Institucional. Verifique sua conta @escola.";
+        render();
+      }
+    }
+
+    async function handleAppleLogin() {
+      if (!auth) {
+        showToast("Configure a chave do Firebase para autenticar.", "error");
+        return;
+      }
+      state.authLoading = true;
+      state.authError = "";
+      state.lastAuthProvider = "apple";
+      render();
+      try {
+        const provider = new OAuthProvider("apple.com");
+        provider.addScope("email");
+        provider.addScope("name");
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        state.authLoading = false;
+        state.authError = err?.code === "auth/popup-closed-by-user"
+          ? "Login cancelado antes da conclusão."
+          : "Não foi possível concluir o acesso com Apple Institucional.";
+        render();
+      }
+    }
+
+    async function handleEmailPasswordSubmit(e) {
+      e.preventDefault();
+      if (!auth) return;
+      const emailInput = document.getElementById("inst-email");
+      const passInput = document.getElementById("inst-pass");
+      const email = (emailInput?.value || "").trim().toLowerCase();
+      const password = passInput?.value || "";
+
+      if (!isInstitutionalEmail(email)) {
+        state.authError = "Informe um e-mail institucional válido com domínio @escola (ex.: nome@escola.pr.gov.br).";
+        render();
+        return;
+      }
+      if (password.length < 6) {
+        state.authError = "A senha deve conter pelo menos 6 caracteres.";
+        render();
+        return;
+      }
+
+      state.authLoading = true;
+      state.authError = "";
+      state.lastAuthProvider = "email";
+      render();
+
+      try {
+        if (state.emailFormMode === "register") {
+          await createUserWithEmailAndPassword(auth, email, password);
+        } else {
+          await signInWithEmailAndPassword(auth, email, password);
+        }
+      } catch (err) {
+        state.authLoading = false;
+        if (err?.code === "auth/invalid-credential" || err?.code === "auth/wrong-password" || err?.code === "auth/user-not-found") {
+          state.authError = "E-mail ou senha incorretos. Se for seu primeiro acesso por senha, clique em Criar cadastro institucional.";
+        } else if (err?.code === "auth/email-already-in-use") {
+          state.authError = "Este e-mail institucional já possui cadastro. Utilize a opção Entrar.";
+        } else {
+          state.authError = "Falha na autenticação institucional. Tente novamente.";
+        }
+        render();
+      }
+    }
+
+    async function handleLogout() {
+      if (!auth) return;
+      clearSubscriptions();
+      await signOut(auth);
+      showToast("Sessão encerrada com segurança.");
+    }
+
+    function openNewBookingModal(prefillDate = state.selectedDate, prefillSlotId = "", prefillSpaceId = "") {
+      const holiday = getHolidayForDate(prefillDate);
+      if (holiday) {
+        showToast(`Data bloqueada no calendário escolar: ${holiday.description}`, "error");
+        return;
+      }
+
+      const activeSpaces = state.spaces.filter((s) => !s.blocked);
+      if (activeSpaces.length === 0) {
+        showToast("Todos os espaços encontram-se interditados no momento.", "error");
+        return;
+      }
+
+      const defaultSpace = activeSpaces.find((s) => s.id === prefillSpaceId) || activeSpaces[0];
+      const defaultSlot = state.slots.find((sl) => sl.id === prefillSlotId) || state.slots[0];
+      const availUnits = getAvailableUnitsForSpace(defaultSpace);
+
+      openModal(`
+        <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+          <div>
+            <h2 class="text-lg font-bold text-navy dark:text-slate-100">Nova Reserva de Espaço</h2>
+            <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Agendamento atômico com verificação de disponibilidade em tempo real</p>
+          </div>
+          <button type="button" onclick="window.__closeModal()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-canvas dark:hover:bg-slate-800 text-sm font-medium">Fechar</button>
+        </div>
+
+        <form id="booking-form" class="mt-4 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Data da Aula</label>
+              <input type="date" id="bk-date" value="${escapeHtml(prefillDate)}" min="${getTodayISO()}" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Horário / Aula</label>
+              <select id="bk-slot" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+                ${state.slots.map((sl) => `
+                  <option value="${escapeHtml(sl.id)}" ${sl.id === defaultSlot?.id ? "selected" : ""}>
+                    ${escapeHtml(sl.shift)} - ${escapeHtml(sl.label)} (${escapeHtml(sl.time)})
+                  </option>
+                `).join("")}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Espaço Escolar</label>
+            <select id="bk-space" required
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+              ${state.spaces.map((sp) => {
+                const avail = getAvailableUnitsForSpace(sp);
+                const disabledAttr = sp.blocked ? "disabled" : "";
+                const statusLabel = sp.blocked ? "INTERDITADO" : `${avail}/${sp.totalUnits} ${sp.unitLabel} disponíveis`;
+                return `
+                  <option value="${escapeHtml(sp.id)}" ${sp.id === defaultSpace?.id ? "selected" : ""} ${disabledAttr}>
+                    ${escapeHtml(sp.name)} (${statusLabel})
+                  </option>
+                `;
+              }).join("")}
+            </select>
+          </div>
+
+          <div id="mobile-kit-box" class="${defaultSpace?.isMobileKit ? "" : "hidden"} p-3.5 rounded-xl bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <label for="bk-qty" class="text-xs font-semibold">Quantidade de tablets levados para a sala</label>
+              <span id="bk-qty-avail" class="text-xs font-semibold text-navy dark:text-slate-200">Disponíveis: ${availUnits}</span>
+            </div>
+            <input type="number" id="bk-qty" min="1" max="${Math.max(1, availUnits)}" value="${Math.min(20, Math.max(1, availUnits))}"
+              class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-surface dark:bg-darkSurface text-sm">
+            <p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1.5">Unidades com avaria em aberto já estão descontadas automaticamente do total.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Turma / Série</label>
+              <input type="text" id="bk-turma" placeholder="Ex.: 2º Ano B - Manhã" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Disciplina</label>
+              <input type="text" id="bk-disciplina" placeholder="Ex.: Matemática / Biologia" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Atividade / Recursos Necessários (opcional)</label>
+            <input type="text" id="bk-notes" placeholder="Ex.: Pesquisa orientada, simulador, edição de texto"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm focus:outline-none focus:border-navy">
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="flex items-center justify-between gap-2">
+              <label for="bk-repeat" class="text-xs font-semibold cursor-pointer flex items-center gap-2">
+                <input type="checkbox" id="bk-repeat" class="w-4 h-4 rounded border-slate-300">
+                <span>Repetir semanalmente neste mesmo dia e horário</span>
+              </label>
+            </div>
+            <div id="bk-repeat-weeks-wrap" class="hidden mt-3">
+              <label class="block text-xs text-slate-600 dark:text-slate-400 mb-1">Quantidade total de semanas (incluindo a primeira)</label>
+              <select id="bk-weeks" class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-surface dark:bg-darkSurface text-sm">
+                <option value="2">2 semanas</option>
+                <option value="3">3 semanas</option>
+                <option value="4" selected>4 semanas (1 mês)</option>
+                <option value="6">6 semanas</option>
+                <option value="8">8 semanas (1 bimestre)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="button" onclick="window.__closeModal()"
+              class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-medium hover:bg-canvas dark:hover:bg-slate-800">
+              Cancelar
+            </button>
+            <button type="submit" id="bk-submit-btn"
+              class="px-5 py-2.5 rounded-xl bg-brand text-surface text-sm font-semibold hover:opacity-95 transition">
+              Confirmar Reserva
+            </button>
+          </div>
+        </form>
+      `);
+
+      const spaceSelect = document.getElementById("bk-space");
+      const kitBox = document.getElementById("mobile-kit-box");
+      const qtyInput = document.getElementById("bk-qty");
+      const qtyAvail = document.getElementById("bk-qty-avail");
+      const repeatCheck = document.getElementById("bk-repeat");
+      const repeatWrap = document.getElementById("bk-repeat-weeks-wrap");
+
+      spaceSelect.addEventListener("change", () => {
+        const chosen = state.spaces.find((s) => s.id === spaceSelect.value);
+        if (chosen?.isMobileKit) {
+          const av = getAvailableUnitsForSpace(chosen);
+          kitBox.classList.remove("hidden");
+          qtyAvail.textContent = `Disponíveis: ${av}`;
+          qtyInput.max = Math.max(1, av);
+          qtyInput.value = Math.min(Number(qtyInput.value) || 20, Math.max(1, av));
+        } else {
+          kitBox.classList.add("hidden");
+        }
+      });
+
+      repeatCheck.addEventListener("change", () => {
+        if (repeatCheck.checked) {
+          repeatWrap.classList.remove("hidden");
+        } else {
+          repeatWrap.classList.add("hidden");
+        }
+      });
+
+      document.getElementById("booking-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const submitBtn = document.getElementById("bk-submit-btn");
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Processando...";
+
+        const baseDate = document.getElementById("bk-date").value;
+        const slotId = document.getElementById("bk-slot").value;
+        const spaceId = document.getElementById("bk-space").value;
+        const turma = document.getElementById("bk-turma").value.trim();
+        const disciplina = document.getElementById("bk-disciplina").value.trim();
+        const notes = document.getElementById("bk-notes").value.trim();
+        const isRecurring = repeatCheck.checked;
+        const weeksCount = isRecurring ? Number(document.getElementById("bk-weeks").value) || 1 : 1;
+
+        const chosenSpace = state.spaces.find((s) => s.id === spaceId);
+        const chosenSlot = state.slots.find((sl) => sl.id === slotId);
+        const requestedQty = chosenSpace?.isMobileKit ? Number(qtyInput.value) || 0 : (chosenSpace?.totalUnits || 1);
+
+        if (chosenSpace?.isMobileKit) {
+          const maxAvail = getAvailableUnitsForSpace(chosenSpace);
+          if (requestedQty < 1 || requestedQty > maxAvail) {
+            showToast(`Informe entre 1 e ${maxAvail} tablets disponíveis.`, "error");
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Confirmar Reserva";
+            return;
+          }
         }
 
-        .print-btn:hover {
-            background-color: var(--primary-color);
-            transform: translateY(-2px);
+        const datesToBook = [];
+        for (let w = 0; w < weeksCount; w++) {
+          datesToBook.push(addDaysISO(baseDate, w * 7));
         }
-    </style>
+
+        let createdCount = 0;
+        const skippedReasons = [];
+
+        for (const targetDate of datesToBook) {
+          const hol = getHolidayForDate(targetDate);
+          if (hol) {
+            skippedReasons.push(`${formatDateBR(targetDate)} (${hol.description})`);
+            continue;
+          }
+
+          const deterministicId = `${targetDate}_${slotId}_${spaceId}`;
+          const bookingRef = publicDoc("bookings", deterministicId);
+          const spaceRef = publicDoc("spaces", spaceId);
+
+          try {
+            await runTransaction(db, async (transaction) => {
+              const spaceSnap = await transaction.get(spaceRef);
+              if (!spaceSnap.exists()) {
+                throw new Error("Espaço não encontrado no cadastro.");
+              }
+              const liveSpace = spaceSnap.data();
+              if (liveSpace.blocked) {
+                throw new Error(`Espaço interditado: ${liveSpace.blockReason || "manutenção"}`);
+              }
+
+              const bookingSnap = await transaction.get(bookingRef);
+              if (bookingSnap.exists()) {
+                const existing = bookingSnap.data();
+                throw new Error(`Horário já reservado por ${existing.teacherName}`);
+              }
+
+              transaction.set(bookingRef, {
+                id: deterministicId,
+                date: targetDate,
+                slotId,
+                slotLabel: chosenSlot?.label || slotId,
+                slotTime: chosenSlot?.time || "",
+                shift: chosenSlot?.shift || "",
+                spaceId,
+                spaceName: liveSpace.name || chosenSpace?.name || spaceId,
+                isMobileKit: Boolean(liveSpace.isMobileKit),
+                equipmentQuantity: requestedQty,
+                turma,
+                disciplina,
+                notes,
+                teacherUid: state.userProfile.uid,
+                teacherName: state.userProfile.name,
+                teacherEmail: state.userProfile.email,
+                status: "confirmed",
+                checkedInAt: null,
+                checkedOutAt: null,
+                createdAt: new Date().toISOString()
+              });
+            });
+            createdCount++;
+          } catch (txErr) {
+            skippedReasons.push(`${formatDateBR(targetDate)}: ${txErr.message}`);
+          }
+        }
+
+        closeModal();
+        if (createdCount > 0 && skippedReasons.length === 0) {
+          showToast(
+            createdCount === 1
+              ? "Reserva confirmada com sucesso."
+              : `${createdCount} reservas semanais confirmadas com sucesso.`,
+            "success"
+          );
+        } else if (createdCount > 0 && skippedReasons.length > 0) {
+          showToast(`${createdCount} reserva(s) confirmada(s). Datas ignoradas: ${skippedReasons.join("; ")}`, "info");
+        } else {
+          showToast(skippedReasons[0] || "Não foi possível concluir a reserva.", "error");
+        }
+      });
+    }
+
+    async function handleBookingCheckIn(bookingId) {
+      try {
+        await updateDoc(publicDoc("bookings", bookingId), {
+          status: "checked_in",
+          checkedInAt: new Date().toISOString()
+        });
+        showToast("Check-in registrado com sucesso.", "success");
+      } catch (err) {
+        showToast("Erro ao registrar check-in.", "error");
+      }
+    }
+
+    async function handleBookingCheckOut(bookingId) {
+      try {
+        await updateDoc(publicDoc("bookings", bookingId), {
+          status: "completed",
+          checkedOutAt: new Date().toISOString()
+        });
+        showToast("Check-out concluído. Espaço liberado.", "success");
+      } catch (err) {
+        showToast("Erro ao registrar check-out.", "error");
+      }
+    }
+
+    function confirmCancelBooking(bookingId) {
+      const bk = state.bookings.find((b) => b.id === bookingId);
+      if (!bk) return;
+      openModal(`
+        <h3 class="text-lg font-bold">Cancelar Reserva</h3>
+        <p class="text-sm text-slate-600 dark:text-slate-300 mt-2">
+          Confirma o cancelamento da reserva de <strong>${escapeHtml(bk.spaceName)}</strong> em
+          <strong>${formatDateBR(bk.date)}</strong> (${escapeHtml(bk.slotLabel)} - ${escapeHtml(bk.turma)})?
+        </p>
+        <div class="flex items-center justify-end gap-3 mt-6">
+          <button type="button" onclick="window.__closeModal()"
+            class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-medium">
+            Manter Reserva
+          </button>
+          <button type="button" id="confirm-del-bk"
+            class="px-4 py-2.5 rounded-xl bg-brand text-surface text-sm font-semibold">
+            Confirmar Cancelamento
+          </button>
+        </div>
+      `);
+      document.getElementById("confirm-del-bk").addEventListener("click", async () => {
+        try {
+          await deleteDoc(publicDoc("bookings", bookingId));
+          closeModal();
+          showToast("Reserva cancelada e horário liberado.", "success");
+        } catch (err) {
+          closeModal();
+          showToast("Não foi possível cancelar esta reserva.", "error");
+        }
+      });
+    }
+
+    function openNewDamageModal(prefillSpaceId = "") {
+      const defaultSpace = state.spaces.find((s) => s.id === prefillSpaceId) || state.spaces[0];
+      openModal(`
+        <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+          <div>
+            <h2 class="text-lg font-bold">Registrar Avaria de Equipamento</h2>
+            <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">Ocorrência vinculada ao patrimônio escolar para manutenção</p>
+          </div>
+          <button type="button" onclick="window.__closeModal()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium">Fechar</button>
+        </div>
+
+        <form id="damage-form" class="mt-4 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Espaço / Kit</label>
+              <select id="dm-space" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+                ${state.spaces.map((sp) => `
+                  <option value="${escapeHtml(sp.id)}" ${sp.id === defaultSpace?.id ? "selected" : ""}>${escapeHtml(sp.name)}</option>
+                `).join("")}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Patrimônio / Identificação</label>
+              <input type="text" id="dm-asset" placeholder="Ex.: PAT-0482 ou Tablet 14" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Quantidade Afetada</label>
+              <input type="number" id="dm-qty" min="1" max="50" value="1" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Gravidade</label>
+              <select id="dm-severity" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+                <option value="Baixa">Baixa (uso parcial possível)</option>
+                <option value="Média" selected>Média (requer manutenção)</option>
+                <option value="Alta">Alta (equipamento inoperante)</option>
+                <option value="Crítica">Crítica (risco elétrico ou físico)</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Descrição detalhada do problema</label>
+            <textarea id="dm-desc" rows="3" required placeholder="Descreva o defeito observado, bancada ou número do equipamento..."
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm"></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="button" onclick="window.__closeModal()"
+              class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-medium">
+              Cancelar
+            </button>
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-brand text-surface text-sm font-semibold">
+              Salvar Registro
+            </button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById("damage-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const spaceId = document.getElementById("dm-space").value;
+        const spaceObj = state.spaces.find((s) => s.id === spaceId);
+        const assetTag = document.getElementById("dm-asset").value.trim();
+        const quantity = Math.max(1, Number(document.getElementById("dm-qty").value) || 1);
+        const severity = document.getElementById("dm-severity").value;
+        const description = document.getElementById("dm-desc").value.trim();
+
+        try {
+          await addDoc(publicCol("damages"), {
+            spaceId,
+            spaceName: spaceObj?.name || spaceId,
+            assetTag,
+            quantity,
+            severity,
+            description,
+            status: "Pendente",
+            reportedByUid: state.userProfile.uid,
+            reportedByName: state.userProfile.name,
+            reportedByEmail: state.userProfile.email,
+            createdAt: new Date().toISOString()
+          });
+          closeModal();
+          showToast("Avaria registrada e descontada da disponibilidade.", "success");
+        } catch (err) {
+          showToast("Erro ao salvar registro de avaria.", "error");
+        }
+      });
+    }
+
+    async function handleDamageStatusChange(damageId, newStatus) {
+      try {
+        await updateDoc(publicDoc("damages", damageId), {
+          status: newStatus,
+          updatedAt: new Date().toISOString()
+        });
+        showToast(`Status da avaria atualizado para ${newStatus}.`, "success");
+      } catch (err) {
+        showToast("Falha ao atualizar status da avaria.", "error");
+      }
+    }
+
+    async function handleUserStatusUpdate(targetUid, newStatus) {
+      try {
+        await updateDoc(publicDoc("users", targetUid), { status: newStatus });
+        showToast(`Status do usuário atualizado para ${newStatus === "approved" ? "Aprovado" : "Bloqueado"}.`, "success");
+      } catch (err) {
+        showToast("Não foi possível atualizar o usuário.", "error");
+      }
+    }
+
+    async function handleUserRoleUpdate(targetUid, newRole) {
+      try {
+        await updateDoc(publicDoc("users", targetUid), { role: newRole });
+        showToast("Perfil de acesso atualizado.", "success");
+      } catch (err) {
+        showToast("Não foi possível alterar o perfil.", "error");
+      }
+    }
+
+    function openSpaceFormModal(existingSpaceId = "") {
+      const sp = state.spaces.find((s) => s.id === existingSpaceId) || {
+        id: "",
+        name: "",
+        totalUnits: 30,
+        unitLabel: "computadores",
+        isMobileKit: false,
+        blocked: false,
+        blockReason: "",
+        order: state.spaces.length + 1
+      };
+      const isEdit = Boolean(existingSpaceId);
+
+      openModal(`
+        <div class="flex items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-700">
+          <h2 class="text-lg font-bold">${isEdit ? "Editar Espaço Escolar" : "Novo Espaço Escolar"}</h2>
+          <button type="button" onclick="window.__closeModal()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium">Fechar</button>
+        </div>
+
+        <form id="space-admin-form" class="mt-4 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold mb-1.5">Nome do Espaço</label>
+            <input type="text" id="sp-name" value="${escapeHtml(sp.name)}" required placeholder="Ex.: Laboratório 4"
+              class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Quantidade de Equipamentos</label>
+              <input type="number" id="sp-units" min="1" max="200" value="${Number(sp.totalUnits) || 1}" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold mb-1.5">Rótulo do Equipamento</label>
+              <input type="text" id="sp-unit-label" value="${escapeHtml(sp.unitLabel || "equipamentos")}" required
+                class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-xl bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-3">
+            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input type="checkbox" id="sp-mobile-kit" ${sp.isMobileKit ? "checked" : ""} class="w-4 h-4 rounded border-slate-300">
+              <span>Kit móvel (exige informar quantidade levada para sala de aula)</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+              <input type="checkbox" id="sp-blocked" ${sp.blocked ? "checked" : ""} class="w-4 h-4 rounded border-slate-300">
+              <span>Interditar espaço temporariamente</span>
+            </label>
+            <div id="sp-block-reason-wrap" class="${sp.blocked ? "" : "hidden"}">
+              <label class="block text-xs mb-1">Motivo da interdição</label>
+              <input type="text" id="sp-block-reason" value="${escapeHtml(sp.blockReason || "")}" placeholder="Ex.: Manutenção elétrica ou atualização de rede"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-surface dark:bg-darkSurface text-sm">
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-3 pt-2">
+            <button type="button" onclick="window.__closeModal()"
+              class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-sm font-medium">
+              Cancelar
+            </button>
+            <button type="submit"
+              class="px-5 py-2.5 rounded-xl bg-brand text-surface text-sm font-semibold">
+              Salvar Espaço
+            </button>
+          </div>
+        </form>
+      `);
+
+      const blockedChk = document.getElementById("sp-blocked");
+      const reasonWrap = document.getElementById("sp-block-reason-wrap");
+      blockedChk.addEventListener("change", () => {
+        reasonWrap.classList.toggle("hidden", !blockedChk.checked);
+      });
+
+      document.getElementById("space-admin-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const name = document.getElementById("sp-name").value.trim();
+        const totalUnits = Math.max(1, Number(document.getElementById("sp-units").value) || 1);
+        const unitLabel = document.getElementById("sp-unit-label").value.trim();
+        const isMobileKit = document.getElementById("sp-mobile-kit").checked;
+        const blocked = blockedChk.checked;
+        const blockReason = blocked ? document.getElementById("sp-block-reason").value.trim() : "";
+
+        const slugId = isEdit
+          ? existingSpaceId
+          : name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || `space_${Date.now()}`;
+
+        try {
+          await setDoc(publicDoc("spaces", slugId), {
+            id: slugId,
+            name,
+            totalUnits,
+            unitLabel,
+            isMobileKit,
+            blocked,
+            blockReason,
+            order: sp.order || state.spaces.length + 1
+          }, { merge: true });
+          closeModal();
+          showToast("Espaço atualizado com sucesso.", "success");
+        } catch (err) {
+          showToast("Erro ao salvar espaço.", "error");
+        }
+      });
+    }
+
+    async function handleAddHoliday(e) {
+      e.preventDefault();
+      const dateVal = document.getElementById("hol-date")?.value;
+      const descVal = (document.getElementById("hol-desc")?.value || "").trim();
+      if (!dateVal || !descVal) return;
+
+      const updated = [...state.holidays.filter((h) => h.date !== dateVal), { date: dateVal, description: descVal }]
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      try {
+        await setDoc(publicDoc("settings", "schoolConfig"), {
+          slots: state.slots,
+          holidays: updated,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Data bloqueada adicionada ao calendário escolar.", "success");
+      } catch (err) {
+        showToast("Erro ao salvar data no calendário.", "error");
+      }
+    }
+
+    async function handleRemoveHoliday(dateISO) {
+      const updated = state.holidays.filter((h) => h.date !== dateISO);
+      try {
+        await setDoc(publicDoc("settings", "schoolConfig"), {
+          slots: state.slots,
+          holidays: updated,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Data removida do calendário de bloqueios.", "success");
+      } catch (err) {
+        showToast("Erro ao remover data.", "error");
+      }
+    }
+
+    async function handleAddSlot(e) {
+      e.preventDefault();
+      const shift = document.getElementById("slot-shift")?.value || "Manhã";
+      const label = (document.getElementById("slot-label")?.value || "").trim();
+      const time = (document.getElementById("slot-time")?.value || "").trim();
+      if (!label || !time) return;
+
+      const id = `slot_${Date.now()}`;
+      const updatedSlots = [...state.slots, { id, label, time, shift, order: state.slots.length + 1 }];
+
+      try {
+        await setDoc(publicDoc("settings", "schoolConfig"), {
+          slots: updatedSlots,
+          holidays: state.holidays,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Novo horário adicionado à grade.", "success");
+      } catch (err) {
+        showToast("Erro ao adicionar horário.", "error");
+      }
+    }
+
+    async function handleRemoveSlot(slotId) {
+      if (state.slots.length <= 1) {
+        showToast("A grade deve manter pelo menos um horário ativo.", "error");
+        return;
+      }
+      const updatedSlots = state.slots.filter((s) => s.id !== slotId);
+      try {
+        await setDoc(publicDoc("settings", "schoolConfig"), {
+          slots: updatedSlots,
+          holidays: state.holidays,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        showToast("Horário removido da grade.", "success");
+      } catch (err) {
+        showToast("Erro ao remover horário.", "error");
+      }
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (err) {
+        ok = false;
+      }
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function handleCopyWhatsAppSummary() {
+      const dateISO = state.selectedDate;
+      const dayBookings = state.bookings
+        .filter((b) => b.date === dateISO)
+        .sort((a, b) => {
+          const slotA = state.slots.find((s) => s.id === a.slotId)?.order || 99;
+          const slotB = state.slots.find((s) => s.id === b.slotId)?.order || 99;
+          return slotA - slotB;
+        });
+
+      const lines = [
+        `*EDULAB AGENDA - COLÉGIO ESTADUAL PROFESSORA IVONE SOARES CASTANHARO*`,
+        `Data: ${formatDateBR(dateISO)} (${getWeekdayName(dateISO)})`,
+        ``
+      ];
+
+      if (dayBookings.length === 0) {
+        lines.push(`Nenhuma reserva registrada para esta data.`);
+      } else {
+        dayBookings.forEach((bk) => {
+          const qtySuffix = bk.isMobileKit ? ` (${bk.equipmentQuantity} tablets)` : "";
+          lines.push(`*${bk.slotLabel}* (${bk.slotTime}) - *${bk.spaceName}*${qtySuffix}`);
+          lines.push(`Prof.: ${bk.teacherName} | Turma: ${bk.turma} (${bk.disciplina})`);
+          lines.push(``);
+        });
+      }
+
+      lines.push(`Site desenvolvido por Kaio Daniel de Souza da Costa`);
+      const copied = copyTextToClipboard(lines.join("\n"));
+      if (copied) {
+        showToast("Resumo do dia copiado para o WhatsApp.", "success");
+      } else {
+        showToast("Não foi possível copiar automaticamente.", "error");
+      }
+    }
+
+    function exportBookingsCSV(customList = null, filenamePrefix = "edulab_agenda") {
+      const list = customList || state.bookings.filter((b) => b.date === state.selectedDate);
+      const headers = [
+        "Data",
+        "Turno",
+        "Aula",
+        "Horario",
+        "Espaco",
+        "Quantidade_Equipamentos",
+        "Professor",
+        "Email_Institucional",
+        "Turma",
+        "Disciplina",
+        "Status"
+      ];
+
+      const rows = list.map((b) => [
+        formatDateBR(b.date),
+        b.shift || "",
+        b.slotLabel || "",
+        b.slotTime || "",
+        b.spaceName || "",
+        b.equipmentQuantity || 1,
+        b.teacherName || "",
+        b.teacherEmail || "",
+        b.turma || "",
+        b.disciplina || "",
+        b.status === "completed" ? "Check-out Concluído" : b.status === "checked_in" ? "Em Aula (Check-in)" : "Confirmada"
+      ]);
+
+      const csvBody = [
+        headers.map(sanitizeCsvCell).join(";"),
+        ...rows.map((r) => r.map(sanitizeCsvCell).join(";"))
+      ].join("\r\n");
+
+      const blob = new Blob(["\uFEFF" + csvBody], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${filenamePrefix}_${state.selectedDate}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Arquivo CSV exportado com sucesso.", "success");
+    }
+
+    function exportFullJsonBackup() {
+      const backupPayload = {
+        system: "EduLab Agenda",
+        institution: "Colégio Estadual Professora Ivone Soares Castanharo",
+        developer: "Kaio Daniel de Souza da Costa",
+        exportedAt: new Date().toISOString(),
+        spaces: state.spaces,
+        slots: state.slots,
+        holidays: state.holidays,
+        bookings: state.bookings,
+        damages: state.damages,
+        users: state.users
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: "application/json;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `backup_edulab_agenda_${getTodayISO()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Backup JSON completo exportado.", "success");
+    }
+
+    function generatePrintReportHTML(mode = "daily") {
+      const isPersonal = mode === "personal";
+      const records = isPersonal
+        ? state.bookings.filter((b) => b.teacherUid === state.userProfile.uid).sort((a, b) => a.date.localeCompare(b.date))
+        : state.bookings.filter((b) => b.date === state.selectedDate).sort((a, b) => {
+            const oA = state.slots.find((s) => s.id === a.slotId)?.order || 99;
+            const oB = state.slots.find((s) => s.id === b.slotId)?.order || 99;
+            return oA - oB;
+          });
+
+      const totalBookings = records.length;
+      const checkedCount = records.filter((r) => r.status === "checked_in" || r.status === "completed").length;
+      const openDamagesCount = state.damages.filter((d) => d.status !== "Resolvido").length;
+
+      const subtitle = isPersonal
+        ? `Relatório Individual de Agendamentos | Professor(a): ${escapeHtml(state.userProfile.name)}`
+        : `Relatório Oficial da Grade Diária | Data: ${formatDateBR(state.selectedDate)} (${getWeekdayName(state.selectedDate)})`;
+
+      const tableRows = records.length === 0
+        ? `<tr><td colspan="6" style="padding:18px;text-align:center;color:#475569;">Nenhum agendamento registrado para este recorte.</td></tr>`
+        : records.map((r) => `
+          <tr>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;">${isPersonal ? formatDateBR(r.date) : escapeHtml(r.shift || "")}</td>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;"><strong>${escapeHtml(r.slotLabel)}</strong><br><span style="font-size:11px;color:#475569;">${escapeHtml(r.slotTime)}</span></td>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;"><strong>${escapeHtml(r.spaceName)}</strong>${r.isMobileKit ? `<br><span style="font-size:11px;color:#0088CC;">${r.equipmentQuantity} tablets</span>` : ""}</td>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;">${escapeHtml(r.teacherName)}</td>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;">${escapeHtml(r.turma)}<br><span style="font-size:11px;color:#475569;">${escapeHtml(r.disciplina)}</span></td>
+            <td style="padding:9px 10px;border:1px solid #CBD5E1;">${r.status === "completed" ? "Concluída" : r.status === "checked_in" ? "Em Aula" : "Confirmada"}</td>
+          </tr>
+        `).join("");
+
+      return `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>Relatório Oficial - EduLab Agenda</title>
+  <style>
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #FCFCFD;
+      color: #162238;
+      margin: 0;
+      padding: 28px;
+    }
+    .sheet {
+      max-width: 960px;
+      margin: 0 auto;
+      background-color: #FCFCFD;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2px solid #162238;
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .metric-box {
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 12px 14px;
+      background-color: #F6F7F9;
+    }
+    .metric-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: #162238;
+      line-height: 1.1;
+    }
+    .metric-lbl {
+      font-size: 11px;
+      color: #475569;
+      margin-top: 4px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-bottom: 36px;
+    }
+    th {
+      background-color: #162238;
+      color: #FCFCFD;
+      text-align: left;
+      padding: 9px 10px;
+      border: 1px solid #162238;
+      font-weight: 600;
+    }
+    .signatures {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 48px;
+      margin-top: 44px;
+      margin-bottom: 28px;
+    }
+    .sig-line {
+      border-top: 1px solid #162238;
+      padding-top: 6px;
+      text-align: center;
+      font-size: 12px;
+      color: #162238;
+    }
+    .footer {
+      border-top: 1px solid #CBD5E1;
+      padding-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #475569;
+    }
+    @media print {
+      body { padding: 0; }
+      .no-print { display: none; }
+    }
+  </style>
 </head>
 <body>
-
-    <button class="print-btn no-print" onclick="window.print()">
-        <i class="fas fa-file-pdf"></i> Salvar como PDF
-    </button>
-
-    <div class="page">
-        <header>
-            <h1>Beatriz Matheus Reis</h1>
-            <div class="contact-info">
-                <span><i class="fas fa-user"></i> 18 anos</span>
-                <span><i class="fas fa-map-marker-alt"></i> Campo Mourão, PR</span>
-                <span><i class="fas fa-phone"></i> (44) 99982-31159</span>
-                <span><i class="fas fa-envelope"></i> beatrizmatheus989@gmail.com</span>
-            </div>
-        </header>
-
-        <section>
-            <h2>Objetivo Profissional</h2>
-            <p>
-                Busco uma oportunidade para contribuir ativamente com o desenvolvimento da empresa, aplicando minha experiência administrativa, organização e facilidade de aprendizado. Meu objetivo é crescer profissionalmente junto com a organização, somando esforços para alcançar metas e resultados de excelência.
-            </p>
-        </section>
-
-        <section>
-            <h2>Experiência Profissional</h2>
-            <div class="job-item">
-                <div class="job-header">
-                    <span>Expresso Nordeste Linhas Rodoviárias LTDA</span>
-                    <span>Jovem Aprendiz</span>
-                </div>
-                <div class="job-sub">Assistente Administrativo Operacional</div>
-                <ul>
-                    <li><strong>Gestão de Documentos e Auditoria:</strong> Responsável pela organização cronológica de discos de viagem (tacógrafos), garantindo a conformidade para auditorias e controle eficiente de multas.</li>
-                    <li><strong>Elaboração de Relatórios Jurídicos:</strong> Realização de pesquisas, levantamento de informações, análise de documentos e elaboração de relatórios com registros e informações relevantes para fins jurídicos.</li>
-                    <li><strong>Rotinas Administrativas e Financeiras:</strong> Execução de processos internos, incluindo o protocolo de refeições no sistema e o cadastro de dados de pagamento (Pix) de restaurantes e fornecedores.</li>
-                    <li><strong>Controle de Estoque e Materiais:</strong> Gestão, entrega e controle de estoque de uniformes, assegurando o suprimento adequado para a equipe de motoristas.</li>
-                    <li><strong>Organização de Arquivo:</strong> Manutenção e organização do arquivo morto e ativo, estruturando fichas de ponto e documentos essenciais dos colaboradores.</li>
-                </ul>
-            </div>
-        </section>
-
-        <section>
-            <h2>Formação Acadêmica</h2>
-            <div class="edu-item">
-                <div class="edu-header">
-                    <span>Ensino Médio Completo</span>
-                </div>
-                <div class="edu-sub">Colégio Estadual Cívico-Militar Marechal Rondon</div>
-            </div>
-        </section>
-
-        <section>
-            <h2>Cursos e Qualificações</h2>
-            <ul>
-                <li><strong>Linguagem e Comunicação</strong> - CIEE</li>
-                <li><strong>Como se preparar para o mercado de trabalho</strong> - SENAI</li>
-            </ul>
-        </section>
-
-        <section>
-            <h2>Habilidades e Competências</h2>
-            <ul>
-                <li><strong>Administrativas:</strong> Organização de arquivos, controle de estoque, gestão de documentos fiscais e operacionais.</li>
-                <li><strong>Sistemas:</strong> Facilidade com sistemas internos de gestão e lançamentos financeiros básicos.</li>
-                <li><strong>Comportamentais:</strong> Responsabilidade, atenção aos detalhes, proatividade para resolução de problemas e trabalho em equipe.</li>
-            </ul>
-        </section>
+  <div class="sheet">
+    <div class="no-print" style="margin-bottom:16px;text-align:right;">
+      <button onclick="window.print()" style="background:#0088CC;color:#FCFCFD;border:none;padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;">
+        Imprimir / Salvar em PDF
+      </button>
+    </div>
+    <div class="header">
+      <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="2" y="2" width="44" height="44" rx="12" fill="#162238"/>
+          <path d="M12 15C12 13.8954 12.8954 13 14 13H22.5V34H14C12.8954 34 12 33.1046 12 32V15Z" fill="#FCFCFD"/>
+          <path d="M25.5 13H34C35.1046 13 36 13.8954 36 15V32C36 33.1046 35.1046 34 34 34H25.5V13Z" fill="#0088CC"/>
+          <rect x="15" y="18" width="4.5" height="2.2" rx="1.1" fill="#162238"/>
+          <rect x="15" y="22.5" width="4.5" height="2.2" rx="1.1" fill="#162238"/>
+          <circle cx="30.75" cy="20.5" r="2.5" fill="#FCFCFD"/>
+          <rect x="28.5" y="25.5" width="4.5" height="2.2" rx="1.1" fill="#FCFCFD"/>
+        </svg>
+        <div>
+          <div style="font-size:18px;font-weight:700;color:#162238;">EduLab Agenda</div>
+          <div style="font-size:13px;color:#475569;">Colégio Estadual Professora Ivone Soares Castanharo</div>
+        </div>
+      </div>
+      <div style="text-align:right;font-size:11px;color:#475569;">
+        <div>Emissão: ${formatDateBR(getTodayISO())}</div>
+        <div>${subtitle}</div>
+      </div>
     </div>
 
+    <div class="metrics">
+      <div class="metric-box">
+        <div class="metric-num">${totalBookings}</div>
+        <div class="metric-lbl">Reservas listadas no relatório</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-num">${checkedCount}</div>
+        <div class="metric-lbl">Aulas com check-in registrado</div>
+      </div>
+      <div class="metric-box">
+        <div class="metric-num">${openDamagesCount}</div>
+        <div class="metric-lbl">Avarias técnicas em acompanhamento</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>${isPersonal ? "Data" : "Turno"}</th>
+          <th>Aula / Horário</th>
+          <th>Espaço / Kit</th>
+          <th>Professor(a)</th>
+          <th>Turma / Disciplina</th>
+          <th>Situação</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${tableRows}
+      </tbody>
+    </table>
+
+    <div class="signatures">
+      <div class="sig-line">
+        <strong>${escapeHtml(state.userProfile.name)}</strong><br>
+        Assinatura do(a) Professor(a) Responsável
+      </div>
+      <div class="sig-line">
+        <strong>Direção / Coordenação Pedagógica</strong><br>
+        Colégio Estadual Professora Ivone Soares Castanharo
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>Documento oficial gerado pelo sistema EduLab Agenda</span>
+      <span><strong>Site desenvolvido por Kaio Daniel de Souza da Costa</strong></span>
+    </div>
+  </div>
+</body>
+</html>`;
+    }
+
+    function handlePrintOrPDF(mode = "daily") {
+      const htmlReport = generatePrintReportHTML(mode);
+      const printWin = window.open("", "_blank");
+      if (printWin) {
+        printWin.document.open();
+        printWin.document.write(htmlReport);
+        printWin.document.close();
+        setTimeout(() => {
+          try {
+            printWin.focus();
+            printWin.print();
+          } catch (e) {}
+        }, 300);
+      } else {
+        const blob = new Blob([htmlReport], { type: "text/html;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `relatorio_edulab_${mode}_${state.selectedDate}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast("Pop-up bloqueado pelo navegador. Folha oficial baixada em HTML para impressão.", "info");
+      }
+    }
+
+    function renderLoginScreen() {
+      const configMissing = firebaseConfig.apiKey === "COLE_SUA_API_KEY_DO_FIREBASE_AQUI";
+      return `
+        <div class="min-h-screen flex flex-col justify-between bg-canvas dark:bg-darkCanvas text-navy dark:text-slate-100">
+          <main class="flex-1 flex flex-col justify-between max-w-md w-full mx-auto px-5 pt-7 pb-6">
+            <section class="flex flex-col items-center text-center pt-2">
+              <div class="w-full mb-5">
+                ${loginHeroIllustration()}
+              </div>
+              <div class="flex items-center justify-center gap-3">
+                ${schoolEmblemSvg("w-11 h-11")}
+                <div class="text-left">
+                  <h1 class="text-2xl font-bold tracking-tight text-navy dark:text-slate-100 leading-tight">EduLab Agenda</h1>
+                  <p class="text-xs font-medium text-slate-600 dark:text-slate-400 leading-snug">Colégio Estadual Professora Ivone Soares Castanharo</p>
+                </div>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-400 mt-3 max-w-xs">
+                Agendamento oficial de laboratórios, sala de vídeo e carrinho de tablets com conta institucional @escola.
+              </p>
+            </section>
+
+            <section class="w-full space-y-3 mt-8">
+              ${configMissing ? `
+                <div class="p-3 rounded-xl border border-amber-500 bg-surface dark:bg-darkSurface text-xs text-amber-800 dark:text-amber-300">
+                  Insira a <strong>apiKey</strong> do projeto <strong>agenda-escola-79cb9</strong> na constante DEFAULT_FIREBASE_CONFIG para ativar o login em produção.
+                </div>
+              ` : ""}
+
+              ${firebaseInitError ? `
+                <div class="p-3 rounded-xl border border-red-500 bg-surface dark:bg-darkSurface text-xs text-red-700 dark:text-red-300">
+                  ${escapeHtml(firebaseInitError)}
+                </div>
+              ` : ""}
+
+              ${state.authError ? `
+                <div class="p-3 rounded-xl border border-red-500 bg-surface dark:bg-darkSurface text-xs text-red-700 dark:text-red-300 font-medium">
+                  ${escapeHtml(state.authError)}
+                </div>
+              ` : ""}
+
+              <button type="button" id="btn-google-login" ${state.authLoading ? "disabled" : ""}
+                class="w-full py-3.5 px-4 rounded-xl bg-brand text-surface font-semibold text-sm flex items-center justify-between shadow-sm hover:opacity-95 active:scale-[0.99] transition disabled:opacity-60">
+                <span class="flex items-center gap-3">
+                  <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M21.35 11.1H12v2.98h5.35c-.23 1.48-1.74 4.34-5.35 4.34-3.22 0-5.85-2.67-5.85-5.96S8.78 6.5 12 6.5c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.94 14.55 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c5.2 0 8.65-3.65 8.65-8.8 0-.59-.06-1.04-.3-1.1z"/>
+                  </svg>
+                  <span>${state.authLoading && state.lastAuthProvider === "google" ? "Conectando..." : "Entrar com Google Institucional"}</span>
+                </span>
+                ${state.lastAuthProvider === "google" ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-navy text-surface">Último usado</span>` : `<span class="text-[11px] opacity-90">@escola</span>`}
+              </button>
+
+              <button type="button" id="btn-apple-login" ${state.authLoading ? "disabled" : ""}
+                class="w-full py-3.5 px-4 rounded-xl bg-surface dark:bg-darkSurface border border-slate-300 dark:border-slate-700 text-navy dark:text-slate-100 font-semibold text-sm flex items-center justify-between hover:bg-canvas dark:hover:bg-slate-800 active:scale-[0.99] transition disabled:opacity-60">
+                <span class="flex items-center gap-3">
+                  <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
+                  </svg>
+                  <span>Entrar com Apple Institucional</span>
+                </span>
+                ${state.lastAuthProvider === "apple" ? `<span class="text-[11px] font-medium px-2 py-0.5 rounded-md bg-navy text-surface">Último usado</span>` : ""}
+              </button>
+
+              <div class="pt-1">
+                <button type="button" id="toggle-email-form"
+                  class="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-surface dark:bg-darkSurface text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                  <span>Acessar com e-mail e senha @escola</span>
+                  <span>${state.showEmailLoginForm ? "Ocultar" : "Abrir formulário"}</span>
+                </button>
+
+                ${state.showEmailLoginForm ? `
+                  <form id="email-login-form" class="mt-2.5 p-4 rounded-xl bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 space-y-3">
+                    <div>
+                      <label class="block text-xs font-semibold mb-1">E-mail Institucional</label>
+                      <input type="email" id="inst-email" required placeholder="nome.sobrenome@escola.pr.gov.br"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold mb-1">Senha</label>
+                      <input type="password" id="inst-pass" required minlength="6" placeholder="Mínimo 6 caracteres"
+                        class="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800 text-sm">
+                    </div>
+                    <button type="submit" ${state.authLoading ? "disabled" : ""}
+                      class="w-full py-2.5 px-4 rounded-xl bg-navy text-surface text-sm font-semibold hover:opacity-95 transition">
+                      ${state.emailFormMode === "register" ? "Criar Cadastro Institucional" : "Entrar com E-mail Institucional"}
+                    </button>
+                    <div class="text-center">
+                      <button type="button" id="switch-email-mode" class="text-xs font-medium text-slate-600 dark:text-slate-400 underline">
+                        ${state.emailFormMode === "register" ? "Já possui senha cadastrada? Entrar" : "Primeiro acesso com senha? Criar cadastro institucional"}
+                      </button>
+                    </div>
+                  </form>
+                ` : ""}
+              </div>
+            </section>
+          </main>
+          ${renderFooter()}
+        </div>
+      `;
+    }
+
+    function renderPendingOrBlockedScreen() {
+      const isBlocked = state.userProfile?.status === "blocked";
+      return `
+        <div class="min-h-screen flex flex-col justify-between bg-canvas dark:bg-darkCanvas text-navy dark:text-slate-100">
+          <header class="w-full border-b border-slate-200 dark:border-slate-800 bg-surface dark:bg-darkSurface px-4 py-3.5">
+            <div class="max-w-3xl mx-auto flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3">
+                ${schoolEmblemSvg("w-9 h-9")}
+                <div>
+                  <div class="font-bold text-base leading-tight">EduLab Agenda</div>
+                  <div class="text-xs text-slate-600 dark:text-slate-400">Colégio Estadual Professora Ivone Soares Castanharo</div>
+                </div>
+              </div>
+              <button type="button" id="btn-logout-pending"
+                class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                Sair da conta
+              </button>
+            </div>
+          </header>
+
+          <main class="flex-1 flex items-center justify-center px-4 py-10">
+            <div class="max-w-md w-full bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-6 text-center space-y-4">
+              <div class="inline-flex px-3 py-1 rounded-lg text-xs font-semibold ${isBlocked ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"}">
+                ${isBlocked ? "Acesso Bloqueado pela Administração" : "Cadastro Aguardando Liberação"}
+              </div>
+              <h1 class="text-xl font-bold">${escapeHtml(state.userProfile?.name || "Professor(a)")}</h1>
+              <p class="text-xs text-slate-600 dark:text-slate-400">${escapeHtml(state.userProfile?.email || "")}</p>
+              <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                ${isBlocked
+                  ? "Seu acesso ao sistema de agendamentos foi suspenso pela direção escolar. Procure a coordenação para mais informações."
+                  : "Sua conta institucional @escola foi identificada com sucesso. Aguarde a aprovação da direção ou coordenação do colégio para realizar reservas."}
+              </p>
+              <div class="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
+                <button type="button" id="btn-refresh-status"
+                  class="px-5 py-2.5 rounded-xl bg-brand text-surface text-sm font-semibold">
+                  Verificar Liberação
+                </button>
+                <button type="button" id="btn-logout-pending-2"
+                  class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-medium">
+                  Encerrar Sessão
+                </button>
+              </div>
+            </div>
+          </main>
+
+          ${renderFooter()}
+        </div>
+      `;
+    }
+
+    function renderAgendaTab() {
+      const isAdmin = state.userProfile?.role === "admin";
+      const holiday = getHolidayForDate(state.selectedDate);
+      const dayBookings = state.bookings.filter((b) => b.date === state.selectedDate);
+      const visibleSpaces = state.selectedSpaceFilter === "all"
+        ? state.spaces
+        : state.spaces.filter((s) => s.id === state.selectedSpaceFilter);
+      const visibleSlots = state.selectedShift === "Todos"
+        ? state.slots
+        : state.slots.filter((sl) => sl.shift === state.selectedShift);
+
+      const totalCapacitySlots = state.spaces.filter((s) => !s.blocked).length * state.slots.length;
+      const openDamagesCount = state.damages.filter((d) => d.status !== "Resolvido").length;
+
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold text-navy dark:text-slate-100">${dayBookings.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Reservas confirmadas no dia</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold text-navy dark:text-slate-100">${Math.max(0, totalCapacitySlots - dayBookings.length)}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Horários livres na data</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold text-navy dark:text-slate-100">${state.spaces.filter((s) => !s.blocked).length}/${state.spaces.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Espaços ativos para aula</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold text-navy dark:text-slate-100">${openDamagesCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Avarias técnicas em aberto</div>
+            </div>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-prev-day" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Dia Anterior
+                </button>
+                <input type="date" id="agenda-date-picker" value="${escapeHtml(state.selectedDate)}"
+                  class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-sm font-semibold">
+                <button type="button" id="btn-next-day" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Próximo Dia
+                </button>
+                <button type="button" id="btn-today" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Hoje
+                </button>
+                <span class="text-xs font-semibold text-slate-600 dark:text-slate-400 px-1">
+                  ${getWeekdayName(state.selectedDate)}
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-whatsapp-copy"
+                  class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Copiar resumo para WhatsApp
+                </button>
+                <button type="button" id="btn-export-csv"
+                  class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Exportar CSV
+                </button>
+                <button type="button" id="btn-print-daily"
+                  class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Imprimir ou PDF
+                </button>
+                <button type="button" id="btn-new-booking-top"
+                  class="px-4 py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold hover:opacity-95">
+                  Nova Reserva
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${["Todos", "Manhã", "Tarde", "Noite"].map((shift) => `
+                  <button type="button" data-shift="${shift}"
+                    class="shift-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                      state.selectedShift === shift
+                        ? "bg-navy text-surface border-navy dark:bg-slate-200 dark:text-navy dark:border-slate-200"
+                        : "bg-canvas dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                    }">
+                    ${shift}
+                  </button>
+                `).join("")}
+              </div>
+
+              <div class="flex items-center gap-2">
+                <label for="space-filter-select" class="text-xs font-medium text-slate-600 dark:text-slate-400">Espaço:</label>
+                <select id="space-filter-select"
+                  class="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs font-semibold">
+                  <option value="all" ${state.selectedSpaceFilter === "all" ? "selected" : ""}>Todos os espaços</option>
+                  ${state.spaces.map((sp) => `
+                    <option value="${escapeHtml(sp.id)}" ${state.selectedSpaceFilter === sp.id ? "selected" : ""}>${escapeHtml(sp.name)}</option>
+                  `).join("")}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          ${holiday ? `
+            <div class="p-4 rounded-2xl border border-amber-500 bg-surface dark:bg-darkSurface text-sm font-semibold text-amber-800 dark:text-amber-300">
+              Data sem expediente regular: ${escapeHtml(holiday.description)}. Novos agendamentos bloqueados para este dia.
+            </div>
+          ` : ""}
+
+          <div class="space-y-4">
+            ${visibleSpaces.map((space) => {
+              const availUnits = getAvailableUnitsForSpace(space);
+              return `
+                <section class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+                  <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <h2 class="text-base font-bold">${escapeHtml(space.name)}</h2>
+                      <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-canvas dark:bg-slate-800">
+                        ${availUnits} de ${space.totalUnits} ${escapeHtml(space.unitLabel)} disponíveis
+                      </span>
+                      ${space.blocked ? `
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">
+                          Interditado${space.blockReason ? `: ${escapeHtml(space.blockReason)}` : ""}
+                        </span>
+                      ` : ""}
+                    </div>
+                    <button type="button" data-damage-space="${escapeHtml(space.id)}"
+                      class="report-space-damage-btn self-start sm:self-auto px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-canvas dark:hover:bg-slate-800">
+                      Registrar Avaria
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4">
+                    ${visibleSlots.map((slot) => {
+                      const booking = getBookingByKey(state.selectedDate, slot.id, space.id);
+                      if (booking) {
+                        const isOwner = booking.teacherUid === state.userProfile.uid;
+                        const canManage = isOwner || isAdmin;
+                        const statusText = booking.status === "completed"
+                          ? "Check-out concluído"
+                          : booking.status === "checked_in"
+                            ? "Em aula (Check-in)"
+                            : "Reservado";
+
+                        return `
+                          <div class="p-3.5 rounded-xl border border-slate-300 dark:border-slate-600 bg-canvas dark:bg-slate-800/80 flex flex-col justify-between gap-3">
+                            <div>
+                              <div class="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                                <span>${escapeHtml(slot.label)}</span>
+                                <span>${escapeHtml(slot.time)}</span>
+                              </div>
+                              <div class="mt-2 font-bold text-sm text-navy dark:text-slate-100 leading-snug">
+                                ${escapeHtml(booking.teacherName)}
+                              </div>
+                              <div class="text-xs text-slate-700 dark:text-slate-300 mt-0.5">
+                                ${escapeHtml(booking.turma)} | ${escapeHtml(booking.disciplina)}
+                              </div>
+                              ${booking.isMobileKit ? `
+                                <div class="text-[11px] font-semibold text-navy dark:text-slate-200 mt-1">
+                                  ${booking.equipmentQuantity} tablets retirados
+                                </div>
+                              ` : ""}
+                              <div class="mt-2 inline-block px-2 py-0.5 rounded-md text-[11px] font-semibold bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700">
+                                ${statusText}
+                              </div>
+                            </div>
+
+                            ${canManage ? `
+                              <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-700">
+                                ${booking.status === "confirmed" ? `
+                                  <button type="button" data-checkin="${escapeHtml(booking.id)}"
+                                    class="checkin-btn px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-surface dark:bg-darkSurface text-[11px] font-semibold">
+                                    Check-in
+                                  </button>
+                                ` : ""}
+                                ${booking.status === "checked_in" ? `
+                                  <button type="button" data-checkout="${escapeHtml(booking.id)}"
+                                    class="checkout-btn px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-surface dark:bg-darkSurface text-[11px] font-semibold">
+                                    Check-out
+                                  </button>
+                                ` : ""}
+                                <button type="button" data-cancel-bk="${escapeHtml(booking.id)}"
+                                  class="cancel-bk-btn px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 text-[11px] font-semibold">
+                                  Cancelar
+                                </button>
+                              </div>
+                            ` : ""}
+                          </div>
+                        `;
+                      }
+
+                      const isUnavailable = space.blocked || Boolean(holiday);
+                      return `
+                        <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-surface dark:bg-darkSurface flex flex-col justify-between gap-3">
+                          <div>
+                            <div class="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                              <span>${escapeHtml(slot.label)}</span>
+                              <span>${escapeHtml(slot.time)}</span>
+                            </div>
+                            <div class="mt-2 text-xs font-medium text-slate-600 dark:text-slate-400">
+                              ${isUnavailable ? "Indisponível" : "Horário livre"}
+                            </div>
+                          </div>
+                          <button type="button"
+                            data-quick-slot="${escapeHtml(slot.id)}"
+                            data-quick-space="${escapeHtml(space.id)}"
+                            ${isUnavailable ? "disabled" : ""}
+                            class="quick-book-btn w-full py-2 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed">
+                            ${isUnavailable ? "Bloqueado" : "Reservar"}
+                          </button>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                </section>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderMyBookingsTab() {
+      const today = getTodayISO();
+      const myAll = state.bookings
+        .filter((b) => b.teacherUid === state.userProfile.uid)
+        .sort((a, b) => a.date.localeCompare(b.date));
+
+      const filtered = myAll.filter((b) => {
+        if (state.myBookingsFilter === "upcoming") return b.date >= today;
+        if (state.myBookingsFilter === "past") return b.date < today;
+        return true;
+      });
+
+      const upcomingCount = myAll.filter((b) => b.date >= today).length;
+      const completedCount = myAll.filter((b) => b.status === "completed").length;
+
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${myAll.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Total de reservas registradas</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${upcomingCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Próximas aulas agendadas</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${completedCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Aulas com check-out concluído</div>
+            </div>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              ${[
+                { id: "upcoming", label: "Próximas" },
+                { id: "past", label: "Anteriores" },
+                { id: "all", label: "Todas" }
+              ].map((f) => `
+                <button type="button" data-my-filter="${f.id}"
+                  class="my-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                    state.myBookingsFilter === f.id
+                      ? "bg-navy text-surface border-navy dark:bg-slate-200 dark:text-navy dark:border-slate-200"
+                      : "bg-canvas dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                  }">
+                  ${f.label}
+                </button>
+              `).join("")}
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-print-personal"
+                class="px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                Imprimir ou PDF Individual
+              </button>
+              <button type="button" id="btn-new-booking-personal"
+                class="px-4 py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold">
+                Nova Reserva
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+            ${filtered.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-600 dark:text-slate-400">
+                Nenhum agendamento encontrado para este filtro.
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                ${filtered.map((bk) => `
+                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-bold text-sm">${formatDateBR(bk.date)} (${getWeekdayName(bk.date)})</span>
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          ${escapeHtml(bk.slotLabel)} (${escapeHtml(bk.slotTime)})
+                        </span>
+                      </div>
+                      <div class="text-sm font-semibold mt-1">
+                        ${escapeHtml(bk.spaceName)} ${bk.isMobileKit ? `(${bk.equipmentQuantity} tablets)` : ""}
+                      </div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                        Turma: ${escapeHtml(bk.turma)} | Disciplina: ${escapeHtml(bk.disciplina)}
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                      ${bk.status === "confirmed" ? `
+                        <button type="button" data-checkin="${escapeHtml(bk.id)}"
+                          class="checkin-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                          Check-in
+                        </button>
+                      ` : ""}
+                      ${bk.status === "checked_in" ? `
+                        <button type="button" data-checkout="${escapeHtml(bk.id)}"
+                          class="checkout-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                          Check-out
+                        </button>
+                      ` : ""}
+                      <button type="button" data-cancel-bk="${escapeHtml(bk.id)}"
+                        class="cancel-bk-btn px-3 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDamagesTab() {
+      const isAdmin = state.userProfile?.role === "admin";
+      const pendingCount = state.damages.filter((d) => d.status === "Pendente").length;
+      const repairCount = state.damages.filter((d) => d.status === "Em Reparo").length;
+      const resolvedCount = state.damages.filter((d) => d.status === "Resolvido").length;
+
+      const filteredDamages = state.damageStatusFilter === "all"
+        ? state.damages
+        : state.damages.filter((d) => d.status === state.damageStatusFilter);
+
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${pendingCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Ocorrências pendentes</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${repairCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Equipamentos em reparo</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${resolvedCount}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Avarias resolvidas</div>
+            </div>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              ${["all", "Pendente", "Em Reparo", "Resolvido"].map((st) => `
+                <button type="button" data-dm-filter="${st}"
+                  class="dm-filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                    state.damageStatusFilter === st
+                      ? "bg-navy text-surface border-navy dark:bg-slate-200 dark:text-navy dark:border-slate-200"
+                      : "bg-canvas dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                  }">
+                  ${st === "all" ? "Todas" : st}
+                </button>
+              `).join("")}
+            </div>
+
+            <button type="button" id="btn-open-damage-modal"
+              class="px-4 py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold">
+              Registrar Nova Avaria
+            </button>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+            ${filteredDamages.length === 0 ? `
+              <div class="p-8 text-center text-sm text-slate-600 dark:text-slate-400">
+                Nenhum registro de avaria nesta categoria.
+              </div>
+            ` : `
+              <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                ${filteredDamages.map((dm) => `
+                  <div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div class="space-y-1">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-bold text-sm">${escapeHtml(dm.spaceName)}</span>
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          Patrimônio: ${escapeHtml(dm.assetTag)}
+                        </span>
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                          Gravidade: ${escapeHtml(dm.severity)} (${dm.quantity || 1} un.)
+                        </span>
+                      </div>
+                      <p class="text-sm text-slate-700 dark:text-slate-300">${escapeHtml(dm.description)}</p>
+                      <div class="text-xs text-slate-600 dark:text-slate-400">
+                        Registrado por ${escapeHtml(dm.reportedByName)} em ${formatDateBR((dm.createdAt || "").split("T")[0])}
+                      </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                      ${isAdmin ? `
+                        <select data-dm-status-id="${escapeHtml(dm.id)}"
+                          class="dm-status-select px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs font-semibold">
+                          <option value="Pendente" ${dm.status === "Pendente" ? "selected" : ""}>Pendente</option>
+                          <option value="Em Reparo" ${dm.status === "Em Reparo" ? "selected" : ""}>Em Reparo</option>
+                          <option value="Resolvido" ${dm.status === "Resolvido" ? "selected" : ""}>Resolvido</option>
+                        </select>
+                      ` : `
+                        <span class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs font-semibold">
+                          ${escapeHtml(dm.status)}
+                        </span>
+                      `}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAdminTab() {
+      const pendingUsers = state.users.filter((u) => u.status === "pending").length;
+      return `
+        <div class="space-y-5">
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${state.users.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Usuários cadastrados</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${pendingUsers}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Aguardando aprovação</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${state.spaces.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Espaços configurados</div>
+            </div>
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4">
+              <div class="text-2xl font-bold">${state.bookings.length}</div>
+              <div class="text-xs text-slate-600 dark:text-slate-400 mt-1">Total histórico de reservas</div>
+            </div>
+          </div>
+
+          <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-3 flex flex-wrap gap-2">
+            ${[
+              { id: "users", label: "Professores e Acessos" },
+              { id: "spaces", label: "Espaços e Equipamentos" },
+              { id: "calendar", label: "Horários e Calendário" },
+              { id: "backup", label: "Backup e Dados" }
+            ].map((sec) => `
+              <button type="button" data-admin-sec="${sec.id}"
+                class="admin-sec-btn px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+                  state.adminSection === sec.id
+                    ? "bg-navy text-surface border-navy dark:bg-slate-200 dark:text-navy dark:border-slate-200"
+                    : "bg-canvas dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                }">
+                ${sec.label}
+              </button>
+            `).join("")}
+          </div>
+
+          ${state.adminSection === "users" ? `
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+              <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800">
+                <h2 class="text-base font-bold">Gestão de Professores e Permissões</h2>
+              </div>
+              <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                ${state.users.map((u) => {
+                  const isMain = (u.email || "").toLowerCase() === PRIMARY_ADMIN_EMAIL;
+                  return `
+                    <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <div class="font-bold text-sm flex flex-wrap items-center gap-2">
+                          <span>${escapeHtml(u.name || "Professor(a)")}</span>
+                          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-canvas dark:bg-slate-800">
+                            ${u.role === "admin" ? "Administrador" : "Professor"}
+                          </span>
+                          <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold ${
+                            u.status === "approved"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                              : u.status === "blocked"
+                                ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
+                          }">
+                            ${u.status === "approved" ? "Aprovado" : u.status === "blocked" ? "Bloqueado" : "Pendente"}
+                          </span>
+                        </div>
+                        <div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">${escapeHtml(u.email)}</div>
+                      </div>
+
+                      ${!isMain ? `
+                        <div class="flex flex-wrap items-center gap-2">
+                          ${u.status !== "approved" ? `
+                            <button type="button" data-approve-uid="${escapeHtml(u.uid)}"
+                              class="approve-user-btn px-3.5 py-2 rounded-xl bg-brand text-surface text-xs font-semibold">
+                              Aprovar Acesso
+                            </button>
+                          ` : `
+                            <button type="button" data-block-uid="${escapeHtml(u.uid)}"
+                              class="block-user-btn px-3 py-2 rounded-xl border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 text-xs font-semibold">
+                              Bloquear
+                            </button>
+                          `}
+                          <button type="button" data-toggle-role-uid="${escapeHtml(u.uid)}" data-current-role="${escapeHtml(u.role || "teacher")}"
+                            class="toggle-role-btn px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                            ${u.role === "admin" ? "Tornar Professor" : "Promover a Admin"}
+                          </button>
+                        </div>
+                      ` : `
+                        <span class="text-xs font-semibold text-slate-500">Administrador Principal</span>
+                      `}
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          ${state.adminSection === "spaces" ? `
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+              <div class="px-4 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                <h2 class="text-base font-bold">Espaços Escolares e Equipamentos</h2>
+                <button type="button" id="btn-add-space"
+                  class="px-4 py-2 rounded-xl bg-brand text-surface text-xs font-semibold">
+                  Adicionar Espaço
+                </button>
+              </div>
+              <div class="divide-y divide-slate-200 dark:divide-slate-800">
+                ${state.spaces.map((sp) => `
+                  <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div class="font-bold text-sm flex flex-wrap items-center gap-2">
+                        <span>${escapeHtml(sp.name)}</span>
+                        ${sp.isMobileKit ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-canvas dark:bg-slate-800 border border-slate-200 dark:border-slate-700">Kit Móvel</span>` : ""}
+                        ${sp.blocked ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300">Interditado</span>` : ""}
+                      </div>
+                      <div class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                        Capacidade: ${sp.totalUnits} ${escapeHtml(sp.unitLabel)} | Disponíveis agora: ${getAvailableUnitsForSpace(sp)}
+                      </div>
+                    </div>
+                    <button type="button" data-edit-space="${escapeHtml(sp.id)}"
+                      class="edit-space-btn px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                      Configurar / Interditar
+                    </button>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+          ` : ""}
+
+          ${state.adminSection === "calendar" ? `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-4">
+                <h2 class="text-base font-bold">Grade de Horários de Aula</h2>
+                <form id="add-slot-form" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <select id="slot-shift" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs font-semibold">
+                    <option value="Manhã">Manhã</option>
+                    <option value="Tarde">Tarde</option>
+                    <option value="Noite">Noite</option>
+                  </select>
+                  <input type="text" id="slot-label" placeholder="Ex.: 6ª Aula" required
+                    class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs">
+                  <input type="text" id="slot-time" placeholder="Ex.: 11:55 - 12:45" required
+                    class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs">
+                  <button type="submit" class="sm:col-span-3 py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold">
+                    Adicionar Horário
+                  </button>
+                </form>
+
+                <div class="divide-y divide-slate-200 dark:divide-slate-800 max-h-72 overflow-y-auto">
+                  ${state.slots.map((sl) => `
+                    <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span class="font-bold">${escapeHtml(sl.shift)}</span> | ${escapeHtml(sl.label)} (${escapeHtml(sl.time)})
+                      </div>
+                      <button type="button" data-del-slot="${escapeHtml(sl.id)}"
+                        class="del-slot-btn px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-semibold">
+                        Remover
+                      </button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+
+              <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-4 space-y-4">
+                <h2 class="text-base font-bold">Feriados e Dias Sem Aula</h2>
+                <form id="add-holiday-form" class="space-y-2.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input type="date" id="hol-date" required
+                      class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs">
+                    <input type="text" id="hol-desc" placeholder="Ex.: Recesso Escolar / Conselho" required
+                      class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-canvas dark:bg-slate-800 text-xs">
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold">
+                    Bloquear Data no Calendário
+                  </button>
+                </form>
+
+                <div class="divide-y divide-slate-200 dark:divide-slate-800 max-h-72 overflow-y-auto">
+                  ${state.holidays.length === 0 ? `
+                    <div class="py-6 text-center text-xs text-slate-600 dark:text-slate-400">Nenhuma data bloqueada cadastrada.</div>
+                  ` : state.holidays.map((h) => `
+                    <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div>
+                        <span class="font-bold">${formatDateBR(h.date)}</span> - ${escapeHtml(h.description)}
+                      </div>
+                      <button type="button" data-del-hol="${escapeHtml(h.date)}"
+                        class="del-hol-btn px-2.5 py-1 rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-300 font-semibold">
+                        Liberar
+                      </button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            </div>
+          ` : ""}
+
+          ${state.adminSection === "backup" ? `
+            <div class="bg-surface dark:bg-darkSurface border border-slate-200 dark:border-slate-700 rounded-2xl p-5 space-y-4">
+              <h2 class="text-base font-bold">Exportação e Segurança de Dados</h2>
+              <p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                Exporte cópias completas do banco de dados do Colégio Estadual Professora Ivone Soares Castanharo para auditoria administrativa ou arquivo morto.
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <button type="button" id="btn-export-json-backup"
+                  class="px-4 py-2.5 rounded-xl bg-brand text-surface text-xs font-semibold">
+                  Baixar Backup Completo (JSON)
+                </button>
+                <button type="button" id="btn-export-all-csv"
+                  class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold">
+                  Exportar Histórico Geral (CSV)
+                </button>
+              </div>
+            </div>
+          ` : ""}
+        </div>
+      `;
+    }
+
+    function renderMainApp() {
+      const isAdmin = state.userProfile?.role === "admin";
+      return `
+        <div class="min-h-screen flex flex-col bg-canvas dark:bg-darkCanvas text-navy dark:text-slate-100">
+          <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-surface dark:bg-darkSurface">
+            <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                ${schoolEmblemSvg("w-10 h-10")}
+                <div class="min-w-0">
+                  <h1 class="text-lg font-bold tracking-tight leading-tight truncate">EduLab Agenda</h1>
+                  <p class="text-xs text-slate-600 dark:text-slate-400 truncate">Colégio Estadual Professora Ivone Soares Castanharo</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2.5 shrink-0">
+                <div class="hidden md:block text-right">
+                  <div class="text-xs font-bold">${escapeHtml(state.userProfile?.name || "")}</div>
+                  <div class="text-[11px] text-slate-600 dark:text-slate-400">${isAdmin ? "Administração" : "Professor(a)"}</div>
+                </div>
+                <button type="button" id="btn-toggle-theme"
+                  class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  ${state.darkMode ? "Tema Claro" : "Tema Escuro"}
+                </button>
+                <button type="button" id="btn-logout-main"
+                  class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-canvas dark:hover:bg-slate-800">
+                  Sair
+                </button>
+              </div>
+            </div>
+
+            <nav class="max-w-7xl mx-auto px-4 flex items-center gap-1 overflow-x-auto no-scrollbar border-t border-slate-100 dark:border-slate-800">
+              ${[
+                { id: "agenda", label: "Agenda Diária" },
+                { id: "my", label: "Minhas Reservas" },
+                { id: "damages", label: "Avarias e Patrimônio" },
+                ...(isAdmin ? [{ id: "admin", label: "Administração" }] : [])
+              ].map((tab) => `
+                <button type="button" data-tab="${tab.id}"
+                  class="nav-tab-btn px-4 py-3 text-xs font-semibold whitespace-nowrap border-b-2 transition ${
+                    state.activeTab === tab.id
+                      ? "border-navy text-navy dark:border-slate-100 dark:text-slate-100"
+                      : "border-transparent text-slate-600 dark:text-slate-400 hover:text-navy dark:hover:text-slate-200"
+                  }">
+                  ${tab.label}
+                </button>
+              `).join("")}
+            </nav>
+          </header>
+
+          <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-5">
+            ${state.activeTab === "agenda" ? renderAgendaTab() : ""}
+            ${state.activeTab === "my" ? renderMyBookingsTab() : ""}
+            ${state.activeTab === "damages" ? renderDamagesTab() : ""}
+            ${state.activeTab === "admin" && isAdmin ? renderAdminTab() : ""}
+          </main>
+
+          ${renderFooter()}
+        </div>
+      `;
+    }
+
+    function bindEvents() {
+      const btnGoogle = document.getElementById("btn-google-login");
+      if (btnGoogle) btnGoogle.addEventListener("click", handleGoogleLogin);
+
+      const btnApple = document.getElementById("btn-apple-login");
+      if (btnApple) btnApple.addEventListener("click", handleAppleLogin);
+
+      const toggleEmailBtn = document.getElementById("toggle-email-form");
+      if (toggleEmailBtn) {
+        toggleEmailBtn.addEventListener("click", () => {
+          state.showEmailLoginForm = !state.showEmailLoginForm;
+          render();
+        });
+      }
+
+      const switchEmailMode = document.getElementById("switch-email-mode");
+      if (switchEmailMode) {
+        switchEmailMode.addEventListener("click", () => {
+          state.emailFormMode = state.emailFormMode === "login" ? "register" : "login";
+          state.authError = "";
+          render();
+        });
+      }
+
+      const emailLoginForm = document.getElementById("email-login-form");
+      if (emailLoginForm) emailLoginForm.addEventListener("submit", handleEmailPasswordSubmit);
+
+      const btnLogoutPending = document.getElementById("btn-logout-pending");
+      if (btnLogoutPending) btnLogoutPending.addEventListener("click", handleLogout);
+
+      const btnLogoutPending2 = document.getElementById("btn-logout-pending-2");
+      if (btnLogoutPending2) btnLogoutPending2.addEventListener("click", handleLogout);
+
+      const btnRefreshStatus = document.getElementById("btn-refresh-status");
+      if (btnRefreshStatus) {
+        btnRefreshStatus.addEventListener("click", async () => {
+          if (state.firebaseUser) {
+            await syncAuthenticatedUser(state.firebaseUser);
+            showToast("Status verificado.");
+          }
+        });
+      }
+
+      const btnLogoutMain = document.getElementById("btn-logout-main");
+      if (btnLogoutMain) btnLogoutMain.addEventListener("click", handleLogout);
+
+      const btnTheme = document.getElementById("btn-toggle-theme");
+      if (btnTheme) {
+        btnTheme.addEventListener("click", () => {
+          state.darkMode = !state.darkMode;
+          document.documentElement.classList.toggle("dark", state.darkMode);
+          render();
+        });
+      }
+
+      document.querySelectorAll(".nav-tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.activeTab = btn.dataset.tab;
+          render();
+        });
+      });
+
+      const prevDay = document.getElementById("btn-prev-day");
+      if (prevDay) {
+        prevDay.addEventListener("click", () => {
+          state.selectedDate = addDaysISO(state.selectedDate, -1);
+          render();
+        });
+      }
+
+      const nextDay = document.getElementById("btn-next-day");
+      if (nextDay) {
+        nextDay.addEventListener("click", () => {
+          state.selectedDate = addDaysISO(state.selectedDate, 1);
+          render();
+        });
+      }
+
+      const todayBtn = document.getElementById("btn-today");
+      if (todayBtn) {
+        todayBtn.addEventListener("click", () => {
+          state.selectedDate = getTodayISO();
+          render();
+        });
+      }
+
+      const datePicker = document.getElementById("agenda-date-picker");
+      if (datePicker) {
+        datePicker.addEventListener("change", () => {
+          if (datePicker.value) {
+            state.selectedDate = datePicker.value;
+            render();
+          }
+        });
+      }
+
+      document.querySelectorAll(".shift-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.selectedShift = btn.dataset.shift;
+          render();
+        });
+      });
+
+      const spaceFilterSel = document.getElementById("space-filter-select");
+      if (spaceFilterSel) {
+        spaceFilterSel.addEventListener("change", () => {
+          state.selectedSpaceFilter = spaceFilterSel.value;
+          render();
+        });
+      }
+
+      const btnWhatsApp = document.getElementById("btn-whatsapp-copy");
+      if (btnWhatsApp) btnWhatsApp.addEventListener("click", handleCopyWhatsAppSummary);
+
+      const btnCsv = document.getElementById("btn-export-csv");
+      if (btnCsv) btnCsv.addEventListener("click", () => exportBookingsCSV());
+
+      const btnPrintDaily = document.getElementById("btn-print-daily");
+      if (btnPrintDaily) btnPrintDaily.addEventListener("click", () => handlePrintOrPDF("daily"));
+
+      const btnNewBkTop = document.getElementById("btn-new-booking-top");
+      if (btnNewBkTop) btnNewBkTop.addEventListener("click", () => openNewBookingModal(state.selectedDate));
+
+      const btnNewBkPersonal = document.getElementById("btn-new-booking-personal");
+      if (btnNewBkPersonal) btnNewBkPersonal.addEventListener("click", () => openNewBookingModal(getTodayISO()));
+
+      const btnPrintPersonal = document.getElementById("btn-print-personal");
+      if (btnPrintPersonal) btnPrintPersonal.addEventListener("click", () => handlePrintOrPDF("personal"));
+
+      document.querySelectorAll(".quick-book-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          openNewBookingModal(state.selectedDate, btn.dataset.quickSlot, btn.dataset.quickSpace);
+        });
+      });
+
+      document.querySelectorAll(".checkin-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleBookingCheckIn(btn.dataset.checkin));
+      });
+
+      document.querySelectorAll(".checkout-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleBookingCheckOut(btn.dataset.checkout));
+      });
+
+      document.querySelectorAll(".cancel-bk-btn").forEach((btn) => {
+        btn.addEventListener("click", () => confirmCancelBooking(btn.dataset.cancelBk));
+      });
+
+      document.querySelectorAll(".report-space-damage-btn").forEach((btn) => {
+        btn.addEventListener("click", () => openNewDamageModal(btn.dataset.damageSpace));
+      });
+
+      document.querySelectorAll(".my-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.myBookingsFilter = btn.dataset.myFilter;
+          render();
+        });
+      });
+
+      document.querySelectorAll(".dm-filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.damageStatusFilter = btn.dataset.dmFilter;
+          render();
+        });
+      });
+
+      const btnOpenDm = document.getElementById("btn-open-damage-modal");
+      if (btnOpenDm) btnOpenDm.addEventListener("click", () => openNewDamageModal());
+
+      document.querySelectorAll(".dm-status-select").forEach((sel) => {
+        sel.addEventListener("change", () => {
+          handleDamageStatusChange(sel.dataset.dmStatusId, sel.value);
+        });
+      });
+
+      document.querySelectorAll(".admin-sec-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.adminSection = btn.dataset.adminSec;
+          render();
+        });
+      });
+
+      document.querySelectorAll(".approve-user-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleUserStatusUpdate(btn.dataset.approveUid, "approved"));
+      });
+
+      document.querySelectorAll(".block-user-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleUserStatusUpdate(btn.dataset.blockUid, "blocked"));
+      });
+
+      document.querySelectorAll(".toggle-role-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const nextRole = btn.dataset.currentRole === "admin" ? "teacher" : "admin";
+          handleUserRoleUpdate(btn.dataset.toggleRoleUid, nextRole);
+        });
+      });
+
+      const btnAddSpace = document.getElementById("btn-add-space");
+      if (btnAddSpace) btnAddSpace.addEventListener("click", () => openSpaceFormModal());
+
+      document.querySelectorAll(".edit-space-btn").forEach((btn) => {
+        btn.addEventListener("click", () => openSpaceFormModal(btn.dataset.editSpace));
+      });
+
+      const addSlotForm = document.getElementById("add-slot-form");
+      if (addSlotForm) addSlotForm.addEventListener("submit", handleAddSlot);
+
+      document.querySelectorAll(".del-slot-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleRemoveSlot(btn.dataset.delSlot));
+      });
+
+      const addHolForm = document.getElementById("add-holiday-form");
+      if (addHolForm) addHolForm.addEventListener("submit", handleAddHoliday);
+
+      document.querySelectorAll(".del-hol-btn").forEach((btn) => {
+        btn.addEventListener("click", () => handleRemoveHoliday(btn.dataset.delHol));
+      });
+
+      const btnJsonBackup = document.getElementById("btn-export-json-backup");
+      if (btnJsonBackup) btnJsonBackup.addEventListener("click", exportFullJsonBackup);
+
+      const btnAllCsv = document.getElementById("btn-export-all-csv");
+      if (btnAllCsv) {
+        btnAllCsv.addEventListener("click", () => {
+          const sortedAll = [...state.bookings].sort((a, b) => a.date.localeCompare(b.date));
+          exportBookingsCSV(sortedAll, "edulab_historico_completo");
+        });
+      }
+    }
+
+    function render() {
+      const root = document.getElementById("app");
+      if (!root) return;
+
+      if (!state.authReady) {
+        root.innerHTML = `
+          <div class="min-h-screen flex flex-col items-center justify-center bg-canvas dark:bg-darkCanvas text-navy dark:text-slate-100 p-6">
+            ${schoolEmblemSvg("w-12 h-12 mb-4")}
+            <div class="text-sm font-semibold">Carregando EduLab Agenda...</div>
+          </div>
+        `;
+        return;
+      }
+
+      if (!state.firebaseUser || !state.userProfile) {
+        root.innerHTML = renderLoginScreen();
+        bindEvents();
+        return;
+      }
+
+      if (state.userProfile.status !== "approved") {
+        root.innerHTML = renderPendingOrBlockedScreen();
+        bindEvents();
+        return;
+      }
+
+      root.innerHTML = renderMainApp();
+      bindEvents();
+    }
+
+    window.__closeModal = closeModal;
+
+    async function bootstrap() {
+      render();
+      if (!auth) {
+        state.authReady = true;
+        render();
+        return;
+      }
+
+      if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+        try {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } catch (err) {}
+      }
+
+      onAuthStateChanged(auth, async (user) => {
+        await syncAuthenticatedUser(user);
+      });
+    }
+
+    bootstrap();
+  </script>
 </body>
 </html>
